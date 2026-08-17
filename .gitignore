@@ -1,0 +1,18 @@
+# Godot 生成的导入缓存和编辑器状态
+.godot/
+
+# 本项目的生成预览及临时产物
+tmp/
+
+# 操作系统和编辑器杂项
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# Godot 导出产物
+build/
+dist/
+export/
+
