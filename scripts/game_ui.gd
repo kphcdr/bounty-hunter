@@ -5,13 +5,19 @@ signal room_purchase_requested(room_number: int, price: int)
 const DAGGER := preload("res://assets/weapons/dagger-diagonal-2slot.png")
 const BREAD := preload("res://assets/items/bread-2x1.png")
 const CARD := preload("res://assets/items/room-card.png")
+const GIANT_BURGER := preload("res://assets/items/super-invincible-giant-burger-v2.png")
+const HALF_GIANT_BURGER := preload("res://assets/items/super-invincible-giant-burger-half-eaten.png")
+const AMMO_BOX := preload("res://assets/items/ammo-box-three-bullets.png")
 const COIN := preload("res://assets/currency/s-coin.png")
 const MANAGER := preload("res://assets/inn/mist-city-lobby-manager-counter.png")
 const STATUS_HUD := preload("res://assets/ui/player-status-hud.png")
-const BACKPACK_ART := preload("res://assets/ui/backpack-with-dagger-mockup.png")
 const INVENTORY_OPEN_SOUND := preload("res://Audio/SFX/inventory_rummaging_many_items_CC0_mix.ogg")
 const ITEM_SELECT_SOUND := preload("res://Audio/SFX/inventory_item_select_CC0.mp3")
 const EAT_SOUND := preload("res://Audio/SFX/eat_food_universal_v1.ogg")
+const PURCHASE_SUCCESS_SOUND := preload("res://Audio/SFX/purchase_success_coins_v1.ogg")
+const INVENTORY_ORIGIN := Vector2(200, 190)
+const INVENTORY_CELL_SIZE := 75.0
+const INVENTORY_CELL_DRAW_SIZE := 70.0
 
 var inventory_open := false
 var trade_open := false
@@ -26,15 +32,21 @@ var selected_item: StringName = &""
 var inventory_audio: AudioStreamPlayer
 var select_audio: AudioStreamPlayer
 var eat_audio: AudioStreamPlayer
+var purchase_audio: AudioStreamPlayer
 var visual_rotations: Dictionary = {}
+var inventory_pose_texture: Texture2D
+var inventory_pose_region := Rect2()
+var inventory_pose_flip_h := false
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	GameState.changed.connect(queue_redraw)
 	GameState.notice_requested.connect(show_notice)
+	GameState.purchase_succeeded.connect(play_purchase_success_sound)
 	inventory_audio = make_audio_player(INVENTORY_OPEN_SOUND, -10.0)
 	select_audio = make_audio_player(ITEM_SELECT_SOUND, -7.0)
 	eat_audio = make_audio_player(EAT_SOUND, -5.0)
+	purchase_audio = make_audio_player(PURCHASE_SUCCESS_SOUND, -1.5)
 
 func make_audio_player(stream: AudioStream, volume: float) -> AudioStreamPlayer:
 	var audio := AudioStreamPlayer.new()
@@ -42,6 +54,10 @@ func make_audio_player(stream: AudioStream, volume: float) -> AudioStreamPlayer:
 	audio.volume_db = volume
 	add_child(audio)
 	return audio
+
+func play_purchase_success_sound(_item_name: String = "") -> void:
+	purchase_audio.stop()
+	purchase_audio.play()
 
 func _process(delta: float) -> void:
 	if notice_time > 0.0:
@@ -82,13 +98,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_inventory()
 		get_viewport().set_input_as_handled()
 	if inventory_open and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed and (inventory_rotate_left_rect().has_point(event.position) or inventory_rotate_right_rect().has_point(event.position)) and not selected_item.is_empty():
-			var button_direction := -1 if inventory_rotate_left_rect().has_point(event.position) else 1
-			GameState.rotate_item(selected_item, button_direction)
-			select_audio.play()
-			queue_redraw()
-			get_viewport().set_input_as_handled()
-			return
 		var cell := inventory_cell_at(event.position)
 		if event.pressed:
 			dragged_item = item_at_cell(cell)
@@ -100,7 +109,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				select_audio.play()
 				inventory_audio.play()
 			if event.double_click and not dragged_item.is_empty():
-				if GameState.consume_bread(dragged_item):
+				if GameState.consume_food(dragged_item):
 					eat_audio.play()
 		else:
 			if not dragged_item.is_empty() and cell.x >= 0:
@@ -172,6 +181,7 @@ func toggle_inventory() -> void:
 	if was_trading:
 		show_notice("经理：下次再来买房。")
 	if inventory_open:
+		capture_inventory_player_pose()
 		inventory_audio.stop()
 	else:
 		inventory_audio.stop()
@@ -226,8 +236,8 @@ func draw_hud() -> void:
 			Vector2(hunger_track.size.x * (1.0 - hunger_ratio), hunger_track.size.y)
 		), Color(0.045, 0.032, 0.025, 0.96))
 
-	# 三颗子弹是弹药图标，右侧数字才是实际持有数量；当前尚未接入枪械所以显示 0。
-	draw_string(ThemeDB.fallback_font, hud_rect.position + Vector2(1600.0 * scale_x, 265.0 * scale_y), "0", HORIZONTAL_ALIGNMENT_CENTER, 38, 18, Color("#f0cf85"))
+	# 子弹和货币一样只记录数量，不占用背包格子。
+	draw_string(ThemeDB.fallback_font, hud_rect.position + Vector2(1600.0 * scale_x, 265.0 * scale_y), str(GameState.ammo), HORIZONTAL_ALIGNMENT_CENTER, 38, 18, Color("#f0cf85"))
 	var currency_rect := Rect2(866, hud_y + 19, 142, 42)
 	draw_rect(currency_rect, Color(0.05, 0.04, 0.03, 0.9))
 	draw_rect(currency_rect, Color("#8d7044"), false, 2.0)
@@ -236,71 +246,155 @@ func draw_hud() -> void:
 
 func draw_inventory() -> void:
 	draw_rect(Rect2(0, 0, 1280, 720), Color(0.025, 0.022, 0.018, 0.64))
-	var panel := Rect2(205, 115, 870, 470)
-	# 接入“美丽的建模2”的皮革背包原画，并保持现有横向背包比例。
-	draw_texture_rect(BACKPACK_ART, panel, false)
-	# 遮住原画里仅供示意的烘焙物品和格线，避免与真实交互层重叠；皮革外框保留。
-	draw_rect(Rect2(240, 194, 405, 276), Color(0.12, 0.085, 0.052, 0.96))
-	draw_rect(Rect2(672, 194, 325, 276), Color(0.105, 0.07, 0.043, 0.94))
-	draw_string(ThemeDB.fallback_font, Vector2(865, 163), "6 × 4 · 24 格", HORIZONTAL_ALIGNMENT_RIGHT, 160, 16, Color("#3a2919"))
+	var panel := Rect2(130, 45, 1020, 620)
+	# 背包只保留一层完整的功能面板，避免旧皮包原画和前景界面叠成两个背包。
+	draw_rect(panel, Color("#3b2819"))
+	draw_rect(panel, Color("#b08452"), false, 3.0)
+	draw_rect(Rect2(panel.position + Vector2(9, 9), panel.size - Vector2(18, 18)), Color("#755235"), false, 2.0)
+	draw_rect(Rect2(151, 65, 978, 70), Color("#69472b"))
+	draw_rect(Rect2(151, 65, 978, 70), Color("#92704a"), false, 2.0)
+	draw_string(ThemeDB.fallback_font, Vector2(180, 112), "背包", HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color("#f0ddba"))
+	draw_string(ThemeDB.fallback_font, Vector2(276, 108), "物品与状态", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#c8ad82"))
+	draw_rect(Rect2(185, 158, 480, 342), Color("#5b3b22"))
+	draw_rect(Rect2(185, 158, 480, 342), Color("#2c1b10"), false, 3.0)
+	draw_rect(Rect2(682, 150, 418, 350), Color(0.10, 0.065, 0.038, 0.94))
+	draw_rect(Rect2(682, 150, 418, 350), Color("#8e6a42"), false, 2.0)
+	draw_string(ThemeDB.fallback_font, Vector2(200, 181), "储物区", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#d8c6a4"))
 
 	var origin := inventory_origin()
-	var size := 62.0
 	for y in GameState.INVENTORY_ROWS:
 		for x in GameState.INVENTORY_COLUMNS:
-			var rect := Rect2(origin + Vector2(x, y) * size, Vector2(57, 57))
-			draw_rect(rect, Color("#27231d"))
-			draw_rect(rect, Color("#756a55"), false, 2.0)
+			var rect := Rect2(origin + Vector2(x, y) * INVENTORY_CELL_SIZE, Vector2.ONE * INVENTORY_CELL_DRAW_SIZE)
+			draw_rect(rect, Color("#2f251b"))
+			draw_rect(rect, Color("#9a7650"), false, 2.0)
 	for item in GameState.items:
 		for offset in item.cells:
-			var cell_rect := Rect2(origin + Vector2(item.origin + offset) * size, Vector2(57, 57))
-			draw_rect(cell_rect, Color("#5b4b36"), false, 3.0)
-		var item_pos: Vector2 = origin + Vector2(item.origin) * size
+			var cell_rect := Rect2(origin + Vector2(item.origin + offset) * INVENTORY_CELL_SIZE, Vector2.ONE * INVENTORY_CELL_DRAW_SIZE)
+			draw_rect(cell_rect, Color("#d0a267"), false, 3.0)
+		var item_pos: Vector2 = origin + Vector2(item.origin) * INVENTORY_CELL_SIZE
 		if item.id == dragged_item:
-			item_pos = drag_mouse_position - Vector2(dragged_grab_cell) * size - Vector2(28.5, 28.5)
+			item_pos = drag_mouse_position - Vector2(dragged_grab_cell) * INVENTORY_CELL_SIZE - Vector2.ONE * (INVENTORY_CELL_SIZE * 0.5)
+		var bounds := item_cell_bounds(item.cells)
+		var angle := float(visual_rotations.get(item.id, 0.0))
 		match item.kind:
-			&"dagger": draw_rotating_item(DAGGER, item_pos, Vector2(119, 119), float(visual_rotations.get(item.id, 0.0)))
-			&"bread": draw_rotating_item(BREAD, item_pos, Vector2(119, 57), float(visual_rotations.get(item.id, 0.0)))
-			&"card": draw_texture_rect(CARD, Rect2(item_pos + Vector2(5, 5), Vector2(47, 47)), false)
+			&"dagger": draw_rotating_item(DAGGER, item_pos, Vector2(140, 70), bounds, angle)
+			&"bread": draw_rotating_item(BREAD, item_pos, Vector2(140, 68), bounds, angle)
+			&"card": draw_rotating_item(CARD, item_pos, Vector2(62, 34), bounds, angle)
+			&"giant_burger":
+				var burger_texture: Texture2D = HALF_GIANT_BURGER if int(item.get("servings", 2)) == 1 else GIANT_BURGER
+				draw_rotating_item(burger_texture, item_pos, Vector2(140, 140), bounds, angle)
 
-	draw_rect(Rect2(652, 204, 1, 270), Color(0.62, 0.51, 0.34, 0.34))
-	draw_string(ThemeDB.fallback_font, Vector2(700, 228), "玩家状态", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("#f1e5cc"))
-	draw_string(ThemeDB.fallback_font, Vector2(700, 268), "血量  %d / %d" % [GameState.health, GameState.MAX_HEALTH], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#d8c6a4"))
-	draw_rect(Rect2(700, 281, 285, 14), Color("#271817"))
-	draw_rect(Rect2(700, 281, 285.0 * GameState.health / GameState.MAX_HEALTH, 14), Color("#9b302d"))
-	draw_string(ThemeDB.fallback_font, Vector2(700, 331), "饥饿  %d / %d" % [GameState.hunger, GameState.MAX_HUNGER], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#d8c6a4"))
-	draw_rect(Rect2(700, 344, 285, 14), Color("#271f13"))
-	draw_rect(Rect2(700, 344, 285.0 * GameState.hunger / GameState.MAX_HUNGER, 14), Color("#d49035"))
-	draw_texture_rect(COIN, Rect2(700, 378, 30, 30), false)
-	draw_string(ThemeDB.fallback_font, Vector2(740, 402), "%d S币" % GameState.currency, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#efd188"))
+	# 顶部只显示玩家图标；右侧三个空格预留给之后的盔甲系统。
+	var pose_panel := Rect2(697, 162, 388, 116)
+	draw_rect(pose_panel, Color("#21180f"))
+	draw_rect(pose_panel, Color("#796546"), false, 2.0)
+	var player_icon_rect := Rect2(708, 173, 94, 94)
+	draw_rect(player_icon_rect, Color("#15110d"))
+	draw_rect(player_icon_rect, Color("#8f7652"), false, 2.0)
+	draw_inventory_player_pose(player_icon_rect.grow(-6.0))
+	for slot_index in 3:
+		var armor_slot := Rect2(819 + slot_index * 84, 181, 76, 76)
+		draw_rect(armor_slot, Color("#2f251b"))
+		draw_rect(armor_slot, Color("#9a7650"), false, 2.0)
 
-	var selected_name := "尚未选择物品"
+	draw_string(ThemeDB.fallback_font, Vector2(702, 307), "玩家状态", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("#f1e5cc"))
+	draw_string(ThemeDB.fallback_font, Vector2(702, 338), "血量  %d / %d" % [GameState.health, GameState.MAX_HEALTH], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#d8c6a4"))
+	draw_rect(Rect2(702, 347, 362, 12), Color("#271817"))
+	draw_rect(Rect2(702, 347, 362.0 * GameState.health / GameState.MAX_HEALTH, 12), Color("#9b302d"))
+	draw_string(ThemeDB.fallback_font, Vector2(702, 388), "饥饿  %d / %d" % [GameState.hunger, GameState.MAX_HUNGER], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#d8c6a4"))
+	draw_rect(Rect2(702, 397, 362, 12), Color("#271f13"))
+	draw_rect(Rect2(702, 397, 362.0 * GameState.hunger / GameState.MAX_HUNGER, 12), Color("#d49035"))
+	draw_texture_rect(COIN, Rect2(702, 429, 28, 28), false)
+	draw_string(ThemeDB.fallback_font, Vector2(739, 451), "%d S币" % GameState.currency, HORIZONTAL_ALIGNMENT_LEFT, 90, 17, Color("#efd188"))
+	draw_texture_rect(AMMO_BOX, Rect2(921, 424, 38, 38), false)
+	draw_string(ThemeDB.fallback_font, Vector2(966, 451), "×%d" % GameState.ammo, HORIZONTAL_ALIGNMENT_LEFT, 55, 17, Color("#efd188"))
+
+	# 独立详情卡位于储物区和状态区下方，选择物品后同时显示图像与简短说明。
+	var detail_panel := Rect2(185, 515, 915, 108)
+	draw_rect(detail_panel, Color("#21180f"))
+	draw_rect(detail_panel, Color("#806b49"), false, 2.0)
+	var preview_rect := Rect2(200, 526, 86, 86)
+	draw_rect(preview_rect, Color("#15110d"))
+	draw_rect(preview_rect, Color("#5f513c"), false, 2.0)
+	var selected := selected_inventory_entry()
+	if selected.is_empty():
+		draw_string(ThemeDB.fallback_font, Vector2(306, 550), "物品详情", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("#f1e5cc"))
+		draw_string(ThemeDB.fallback_font, Vector2(306, 582), "选择储物格里的物品后，这里会显示物品图像和简单介绍。", HORIZONTAL_ALIGNMENT_LEFT, 700, 14, Color("#9f9077"))
+		draw_string(ThemeDB.fallback_font, Vector2(200, 582), "?", HORIZONTAL_ALIGNMENT_CENTER, 86, 34, Color("#756a55"))
+	else:
+		draw_inventory_item_preview(selected, preview_rect)
+		draw_string(ThemeDB.fallback_font, Vector2(306, 548), String(selected.name), HORIZONTAL_ALIGNMENT_LEFT, 720, 21, Color("#f1e5cc"))
+		var description_lines := inventory_item_description(selected).split("\n")
+		for line_index in mini(2, description_lines.size()):
+			draw_string(ThemeDB.fallback_font, Vector2(306, 578 + line_index * 21), description_lines[line_index], HORIZONTAL_ALIGNMENT_LEFT, 740, 14, Color("#b9aa91"))
+
+	draw_string(ThemeDB.fallback_font, Vector2(200, 648), "拖动物品 · 双击食用 · 方向键旋转", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#70543a"))
+	draw_string(ThemeDB.fallback_font, Vector2(938, 648), "E / ESC 关闭", HORIZONTAL_ALIGNMENT_RIGHT, 145, 13, Color("#9f9077"))
+
+func capture_inventory_player_pose() -> void:
+	var player_node := get_node_or_null("../../Player")
+	if player_node == null:
+		return
+	var player_sprite := player_node.get_node_or_null("Sprite2D") as Sprite2D
+	if player_sprite == null or player_sprite.texture == null:
+		return
+	inventory_pose_texture = player_sprite.texture
+	inventory_pose_region = player_sprite.region_rect if player_sprite.region_enabled else Rect2(Vector2.ZERO, player_sprite.texture.get_size())
+	inventory_pose_flip_h = player_sprite.flip_h
+
+func draw_inventory_player_pose(target: Rect2) -> void:
+	if inventory_pose_texture == null or inventory_pose_region.size == Vector2.ZERO:
+		return
+	var scale := minf(target.size.x / inventory_pose_region.size.x, target.size.y / inventory_pose_region.size.y)
+	var draw_size := inventory_pose_region.size * scale
+	var draw_rect := Rect2(target.get_center() - draw_size / 2.0, draw_size)
+	if inventory_pose_flip_h:
+		draw_set_transform(draw_rect.get_center(), 0.0, Vector2(-1.0, 1.0))
+		draw_texture_rect_region(inventory_pose_texture, Rect2(-draw_size / 2.0, draw_size), inventory_pose_region)
+		draw_set_transform(Vector2.ZERO, 0.0)
+	else:
+		draw_texture_rect_region(inventory_pose_texture, draw_rect, inventory_pose_region)
+
+func selected_inventory_entry() -> Dictionary:
 	for item in GameState.items:
 		if item.id == selected_item:
-			selected_name = String(item.name)
-			break
-	draw_string(ThemeDB.fallback_font, Vector2(700, 442), selected_name, HORIZONTAL_ALIGNMENT_LEFT, 285, 16, Color("#d8c6a4"))
-	var left_rect := inventory_rotate_left_rect()
-	var right_rect := inventory_rotate_right_rect()
-	var control_fill := Color("#3c3428") if not selected_item.is_empty() else Color("#27231d")
-	var control_text := Color("#f1e5cc") if not selected_item.is_empty() else Color("#6f675a")
-	draw_rect(left_rect, control_fill)
-	draw_rect(left_rect, Color("#a58f65"), false, 2.0)
-	draw_string(ThemeDB.fallback_font, left_rect.position + Vector2(0, 30), "←", HORIZONTAL_ALIGNMENT_CENTER, left_rect.size.x, 24, control_text)
-	draw_rect(right_rect, control_fill)
-	draw_rect(right_rect, Color("#a58f65"), false, 2.0)
-	draw_string(ThemeDB.fallback_font, right_rect.position + Vector2(0, 30), "→", HORIZONTAL_ALIGNMENT_CENTER, right_rect.size.x, 24, control_text)
-	draw_string(ThemeDB.fallback_font, Vector2(824, 476), "旋转物品", HORIZONTAL_ALIGNMENT_LEFT, 145, 13, Color("#90826d"))
+			return item
+	return {}
 
-	draw_rect(Rect2(250, 497, 775, 1), Color(0.62, 0.51, 0.34, 0.34))
-	draw_string(ThemeDB.fallback_font, Vector2(250, 538), "拖动物品 · 双击食用 · 方向键旋转", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#9f9077"))
-	draw_string(ThemeDB.fallback_font, Vector2(880, 538), "E / ESC 关闭", HORIZONTAL_ALIGNMENT_RIGHT, 145, 14, Color("#9f9077"))
+func inventory_item_description(item: Dictionary) -> String:
+	match item.kind:
+		&"dagger": return "轻便的近身短刃，适合在危险时防身。\n占用斜向两格，可以用方向键旋转。"
+		&"bread": return "朴素但管饱的面包。\n双击食用，恢复 2 点饥饿值。"
+		&"card": return "迷雾酒店的房间钥匙卡。\n持有后可以进入对应编号的房间。"
+		&"giant_burger":
+			if int(item.get("servings", 2)) == 1:
+				return "已经吃掉一半的超级无敌大汉堡。\n再次双击即可吃完，再恢复 4 点饥饿值。"
+			return "分量惊人的超级无敌大汉堡。\n可以食用两次，每次恢复 4 点饥饿值。"
+		_: return "一件放在背包里的物品。\n可以拖动它重新整理储物空间。"
 
-func draw_rotating_item(texture: Texture2D, item_pos: Vector2, item_size: Vector2, angle: float) -> void:
-	var center := item_pos + Vector2(59.5, 59.5)
+func draw_inventory_item_preview(item: Dictionary, target: Rect2) -> void:
+	match item.kind:
+		&"dagger": draw_texture_rect(DAGGER, Rect2(target.position + Vector2(4, 23), Vector2(78, 39)), false)
+		&"bread": draw_texture_rect(BREAD, Rect2(target.position + Vector2(4, 23), Vector2(78, 39)), false)
+		&"card": draw_texture_rect(CARD, Rect2(target.position + Vector2(7, 25), Vector2(72, 36)), false)
+		&"giant_burger":
+			var burger_texture: Texture2D = HALF_GIANT_BURGER if int(item.get("servings", 2)) == 1 else GIANT_BURGER
+			draw_texture_rect(burger_texture, Rect2(target.position + Vector2(6, 6), Vector2(74, 74)), false)
+		_:
+			draw_string(ThemeDB.fallback_font, target.position + Vector2(0, 56), "?", HORIZONTAL_ALIGNMENT_CENTER, target.size.x, 32, Color("#756a55"))
+
+func draw_rotating_item(texture: Texture2D, item_pos: Vector2, item_size: Vector2, cell_bounds: Vector2i, angle: float) -> void:
+	var center := item_pos + Vector2(cell_bounds) * INVENTORY_CELL_SIZE * 0.5
 	draw_set_transform(center, angle)
 	draw_texture_rect(texture, Rect2(-item_size / 2.0, item_size), false)
 	draw_set_transform(Vector2.ZERO, 0.0)
+
+func item_cell_bounds(cells: Array) -> Vector2i:
+	var maximum := Vector2i.ZERO
+	for offset in cells:
+		maximum.x = maxi(maximum.x, offset.x)
+		maximum.y = maxi(maximum.y, offset.y)
+	return maximum + Vector2i.ONE
 
 func draw_trade() -> void:
 	# 深色遮罩把注意力收拢到前台，暖木色与酒店资产保持同一套手绘质感。
@@ -379,19 +473,13 @@ func trade_close_rect() -> Rect2:
 
 func inventory_cell_at(point: Vector2) -> Vector2i:
 	var local := point - inventory_origin()
-	var cell := Vector2i(floori(local.x / 62.0), floori(local.y / 62.0))
+	var cell := Vector2i(floori(local.x / INVENTORY_CELL_SIZE), floori(local.y / INVENTORY_CELL_SIZE))
 	if cell.x < 0 or cell.y < 0 or cell.x >= GameState.INVENTORY_COLUMNS or cell.y >= GameState.INVENTORY_ROWS:
 		return Vector2i(-1, -1)
 	return cell
 
 func inventory_origin() -> Vector2:
-	return Vector2(250, 210)
-
-func inventory_rotate_left_rect() -> Rect2:
-	return Rect2(700, 453, 52, 42)
-
-func inventory_rotate_right_rect() -> Rect2:
-	return Rect2(764, 453, 52, 42)
+	return INVENTORY_ORIGIN
 
 func item_at_cell(cell: Vector2i) -> StringName:
 	for item in GameState.items:

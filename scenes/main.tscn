@@ -17,8 +17,12 @@ stream = ExtResource("4_music")
 volume_db = -8.0
 autoplay = true
 
+[node name="MusicRestartTimer" type="Timer" parent="."]
+wait_time = 3.0
+one_shot = true
+
 [node name="Player" type="CharacterBody2D" parent="."]
-position = Vector2(920, 630)
+position = Vector2(980, 630)
 script = ExtResource("2_player")
 
 [node name="Sprite2D" type="Sprite2D" parent="Player"]
@@ -32,7 +36,7 @@ position = Vector2(0, 0)
 position_smoothing_enabled = true
 position_smoothing_speed = 7.0
 limit_left = 0
-limit_top = -160
+limit_top = -440
 limit_right = 3840
 limit_bottom = 720
 

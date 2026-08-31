@@ -20,11 +20,15 @@
 
 所有 `*-source.png` 文件是 ImageGen 原始输出；游戏使用的无后缀或带最高版本号文件已完成抠图或缩放处理。旧版内景继续保留，便于非破坏式回溯。
 
-## 新版酒店拆分资产（暂未接入场景）
+## 新版酒店拆分资产（已接入场景）
 
 - `mist-city-inn-wood-floor-v2.png`：纯木质横版地板，包含连续木板行走面和木质前沿，不含钢架或金属支撑。
 - `mist-city-lobby-manager-counter.png`：大堂经理与柜台的组合资产；经理位于柜台内部，台面带空白房卡托盘。
 - `mist-city-side-section-door-v2.png`：二维侧视世界使用的独立门剖面，只保留门板厚度、门框、侧面把手与合页；不含水泥墙和破损地板。
 - `mist-city-front-door-v2.png`：与侧剖门配套的加宽版正面关闭状态，采用相同木材、绿蓝门框和黄铜把手。
+- `mist-city-inn-wood-back-wall.png`：房间后方使用的木质正面墙，横向木板结构。
+- `mist-city-inn-wood-wall-section.png`：室内隔墙的竖向剖面，全部使用竖向木板，不含钢板或金属包边。
+- `mist-city-inn-stone-wall-section.png`：酒店外墙的竖向石质剖面，使用错缝灰蓝石块。
+- `mist-city-inn-stone-roof-section.png`：与石质外墙对接的横向房顶剖面，包含压顶、石块层和下沿厚度。
 
-这三件资产目前作为新版酒店的独立建模部件保存，尚未替换现有 `mist-city-inn-interior-v5.png`，便于确认比例和布局后再组合。
+这些资产由当前 `scripts/main.gd` 分层绘制：客房使用木质正面墙，室内隔墙使用木墙剖面，酒店最外圈与顶部使用石墙和石质屋顶；顶部另有低矮三角尖顶，正面以木墙填充，三条边用分段石墙剖面实际拼接，并显示“酒店 / HOTEL”。旧版完整内景继续保留，便于非破坏式回溯。

@@ -5,36 +5,76 @@ const GROUND_Y := 630.0
 const CITY_BACKGROUND := preload("res://assets/environment/mist-city-dense-background-v3.png")
 const STONE_PLATFORM := preload("res://assets/environment/mist-city-stone-platform.png")
 const WOOD_FLOOR := preload("res://assets/inn/mist-city-inn-wood-floor-rect.png")
+const STONE_WALL_SECTION := preload("res://assets/inn/mist-city-inn-stone-wall-section.png")
+const STONE_ROOF_SECTION := preload("res://assets/inn/mist-city-inn-stone-roof-section.png")
+const WOOD_WALL_SECTION := preload("res://assets/inn/mist-city-inn-wood-wall-section.png")
+const WOOD_BACK_WALL := preload("res://assets/inn/mist-city-inn-wood-back-wall.png")
 const ELEVATOR_GATE := preload("res://assets/inn/mist-city-elevator-gate.png")
 const FRONT_DOOR := preload("res://assets/inn/mist-city-front-door-v2.png")
 const ROOM_DOOR := preload("res://assets/inn/mist-city-room-access-door.png")
 const SIDE_DOOR := preload("res://assets/inn/mist-city-side-section-door-v2.png")
 const MANAGER := preload("res://assets/inn/mist-city-lobby-manager-counter.png")
 const WINDOW_OPEN := preload("res://assets/inn/mist-city-window-open.png")
+const DEPARTMENT_STORE_SHELF := preload("res://assets/department_store/steel-shelf-3tier-divider-v3.png")
+const DEPARTMENT_STORE_COUNTER := preload("res://assets/department_store/department-store-sales-counter-stick-v1.png")
+const STORE_DAGGER := preload("res://assets/weapons/dagger-diagonal-2slot.png")
+const STORE_AMMO := preload("res://assets/items/ammo-box-three-bullets.png")
+const STORE_BREAD := preload("res://assets/items/bread-2x1.png")
+const STORE_GIANT_BURGER := preload("res://assets/items/super-invincible-giant-burger-v2.png")
+const ACTIVE_PORTAL_FRAMES: Array[Texture2D] = [
+	preload("res://assets/portal/animation_frames/portal-active-00.png"),
+	preload("res://assets/portal/animation_frames/portal-active-01.png"),
+	preload("res://assets/portal/animation_frames/portal-active-02.png"),
+	preload("res://assets/portal/animation_frames/portal-active-03.png"),
+	preload("res://assets/portal/animation_frames/portal-active-04.png"),
+	preload("res://assets/portal/animation_frames/portal-active-05.png"),
+	preload("res://assets/portal/animation_frames/portal-active-06.png"),
+	preload("res://assets/portal/animation_frames/portal-active-07.png"),
+	preload("res://assets/portal/animation_frames/portal-active-08.png"),
+	preload("res://assets/portal/animation_frames/portal-active-09.png"),
+	preload("res://assets/portal/animation_frames/portal-active-10.png"),
+	preload("res://assets/portal/animation_frames/portal-active-11.png"),
+]
 const WOOD_DOOR_SOUND := preload("res://Audio/SFX/wood_door_toggle_real_v1.ogg")
 const ELEVATOR_UP_SOUND := preload("res://Audio/SFX/metal_elevator_up_real_v1.ogg")
 const ELEVATOR_DOWN_SOUND := preload("res://Audio/SFX/metal_elevator_down_real_v1.ogg")
 
 const FLOOR_HEIGHT := 110.0
+const SIDE_DOOR_THICKNESS := 18.0
+const MOUSE_INTERACTION_RANGE := 80.0
+const HOTEL_AUTO_DOOR_RANGE := 100.0
+const HOTEL_TRANSFER_COOLDOWN := 2.0
+const HOTEL_FRONT_DOOR_CENTER := Vector2(859, 598)
+const HOTEL_OUTSIDE_SPAWN := Vector2(980, 630)
+const DEPARTMENT_STORE_LEFT := 1100.0
+const DEPARTMENT_STORE_RIGHT := 1860.0
+const DEPARTMENT_STORE_INNER_LEFT := 1118.0
+const DEPARTMENT_STORE_INNER_RIGHT := 1838.0
+const DEPARTMENT_STORE_ELEVATOR_LEFT := 1425.0
+const DEPARTMENT_STORE_ELEVATOR_RIGHT := 1535.0
 const FLOOR_LEVELS: Array[float] = [630.0, 520.0, 410.0, 300.0, 190.0, 80.0, -30.0]
-const ORIGINAL_PLATFORMS := [
-	Rect2(-640, 630, 5120, 90),
-	Rect2(450, 500, 320, 54),
-	Rect2(920, 410, 430, 54),
-	Rect2(1450, 520, 370, 54),
-	Rect2(1960, 390, 500, 54),
-	Rect2(2550, 500, 350, 54),
-	Rect2(3060, 360, 480, 54),
-	Rect2(3520, 250, 320, 54),
-]
-const ORIGINAL_LADDERS := [
-	Rect2(560, 470, 54, 160), Rect2(1080, 380, 54, 250),
-	Rect2(1580, 490, 54, 140), Rect2(2160, 360, 54, 270),
-	Rect2(2690, 470, 54, 160), Rect2(3280, 330, 54, 300),
-	Rect2(3650, 220, 54, 410),
+const DEPARTMENT_STORE_FLOOR_LEVELS: Array[float] = [410.0, 300.0, 190.0, 80.0, -30.0, -140.0, -250.0]
+const DEPARTMENT_STORE_ELEVATOR_LEVELS: Array[float] = [520.0, 410.0, 300.0, 190.0, 80.0, -30.0, -140.0, -250.0]
+const WORLD_GROUND := Rect2(-640, 630, 5120, 90)
+const DEPARTMENT_STORE_ELEVATOR_BASE := Rect2(1425, 520, 110, 110)
+const CITY_PORTAL_RECT := Rect2(1900, 477, 150, 153)
+const CITY_PORTAL_TRIGGER := Rect2(1917, 497, 116, 140)
+const CITY_PORTAL_RETURN_SPAWN := Vector2(2080, 630)
+const PORTAL_FRAME_COUNT := 12
+const PORTAL_FRAME_DURATION := 0.11
+const CITY_MUSIC_RESTART_DELAY := 3.0
+const DEPARTMENT_STORE_STEPS: Array[Rect2] = [
+	Rect2(1100, 608, 65, 22), Rect2(1165, 586, 65, 44),
+	Rect2(1230, 564, 65, 66), Rect2(1295, 542, 65, 88),
+	Rect2(1360, 520, 65, 110),
+	Rect2(1535, 520, 65, 110), Rect2(1600, 542, 65, 88),
+	Rect2(1665, 564, 65, 66), Rect2(1730, 586, 65, 44),
+	Rect2(1795, 608, 65, 22),
 ]
 @onready var player: CharacterBody2D = $Player
 @onready var ui: Control = $Interface/GameUI
+@onready var city_music: AudioStreamPlayer = $Music
+@onready var music_restart_timer: Timer = $MusicRestartTimer
 
 var elevator_floor := 0
 var elevator_target_floor := 0
@@ -46,19 +86,38 @@ var room_doors: Array[Dictionary] = []
 var hotel_front_open := false
 var lobby_double_open := false
 var hotel_front_collision: CollisionShape2D
-var lobby_double_collision: CollisionShape2D
+var department_store_elevator_floor := 0
+var department_store_elevator_target_floor := 0
+var department_store_elevator_y := DEPARTMENT_STORE_ELEVATOR_LEVELS[0]
+var department_store_elevator_moving := false
 var front_door_cooldown := 0.0
 var assigned_room_inside := 0
 var door_audio: AudioStreamPlayer
 var elevator_audio: AudioStreamPlayer
+var portal_animation_time := 0.0
+var portal_transfer_started := false
 
 func _ready() -> void:
+	# 每次启动都从酒店右侧的室外地面开始，禁止沿用屋顶验收镜头的位置。
+	player.global_position = HOTEL_OUTSIDE_SPAWN
+	music_restart_timer.wait_time = CITY_MUSIC_RESTART_DELAY
+	city_music.finished.connect(_on_city_music_finished)
+	music_restart_timer.timeout.connect(_restart_city_music)
 	door_audio = make_audio_player(WOOD_DOOR_SOUND, -2.0)
 	elevator_audio = make_audio_player(ELEVATOR_UP_SOUND, -3.0)
 	build_world_collisions()
 	build_room_doors()
+	player.set_walkable_steps(DEPARTMENT_STORE_STEPS)
 	ui.room_purchase_requested.connect(_on_room_purchase_requested)
 	queue_redraw()
+	if GameState.consume_portal_arrival():
+		play_portal_arrival.call_deferred()
+
+func _on_city_music_finished() -> void:
+	music_restart_timer.start()
+
+func _restart_city_music() -> void:
+	city_music.play(0.0)
 
 func make_audio_player(stream: AudioStream, volume_db: float) -> AudioStreamPlayer:
 	var audio := AudioStreamPlayer.new()
@@ -77,21 +136,32 @@ func play_elevator_sound(stream: AudioStream) -> void:
 	elevator_audio.play()
 
 func build_world_collisions() -> void:
-	# 原网页平台只阻挡从上方下落；Godot 用单向薄碰撞复刻，左右没有空气墙。
-	for platform in ORIGINAL_PLATFORMS:
-		add_one_way_floor(Rect2(platform.position.x, platform.position.y, platform.size.x, 8.0))
+	# 城市旧有的高低平台与室外梯子已经移除，世界只保留连续平地。
+	add_one_way_floor(Rect2(WORLD_GROUND.position.x, WORLD_GROUND.position.y, WORLD_GROUND.size.x, 8.0))
 	# 酒店楼板为实体厚楼板，不能从下方跳穿到上一层。
 	for floor_y in FLOOR_LEVELS:
 		add_solid_wall(Rect2(205, floor_y, 663, 12.0))
 	# 二至五层中部隔间墙：从本层木地板一直封到上一层楼板，玩家不能穿过。
 	for floor_index in range(1, 5):
 		add_solid_wall(Rect2(548, FLOOR_LEVELS[floor_index] - FLOOR_HEIGHT, 14.0, FLOOR_HEIGHT))
-	# 酒店正门与经理旁双开门均为可右键开启的实体门。
+	# 临街剖面门是实体门；贴墙的正面双开门按最终规则不创建碰撞箱。
 	add_solid_wall(Rect2(78, -140, 8, 770))
 	add_solid_wall(Rect2(860, -140, 8, 680))
 	hotel_front_collision = add_gate_collision(Rect2(850, 540, 18, 90))
-	lobby_double_collision = add_gate_collision(Rect2(632, 550, 48, 80))
 	add_solid_wall(Rect2(78, -140, 790, 8))
+	# 百货大楼最低点比石阶最高点高 110 像素；中央电梯井贯穿楼板。
+	for floor_y in DEPARTMENT_STORE_FLOOR_LEVELS:
+		add_solid_wall(Rect2(DEPARTMENT_STORE_INNER_LEFT, floor_y, DEPARTMENT_STORE_ELEVATOR_LEFT - DEPARTMENT_STORE_INNER_LEFT, 12.0))
+		add_solid_wall(Rect2(DEPARTMENT_STORE_ELEVATOR_RIGHT, floor_y, DEPARTMENT_STORE_INNER_RIGHT - DEPARTMENT_STORE_ELEVATOR_RIGHT, 12.0))
+	# 一楼不再保留门洞，左右外墙都以完整石墙封到楼底。
+	add_solid_wall(Rect2(DEPARTMENT_STORE_LEFT, -360, 8, 770))
+	add_solid_wall(Rect2(DEPARTMENT_STORE_RIGHT - 8, -360, 8, 770))
+	add_solid_wall(Rect2(DEPARTMENT_STORE_LEFT, -360, DEPARTMENT_STORE_RIGHT - DEPARTMENT_STORE_LEFT, 8))
+	# 两侧实体石阶从地面逐级升向正中央的敞开电梯入口。
+	for step in DEPARTMENT_STORE_STEPS:
+		add_solid_wall(step)
+	# 电梯下方补成实体石砖基座；碰撞顶部与最高台阶齐平，不侵占行走空间。
+	add_solid_wall(DEPARTMENT_STORE_ELEVATOR_BASE)
 
 func add_gate_collision(rect: Rect2) -> CollisionShape2D:
 	var body := StaticBody2D.new()
@@ -127,13 +197,21 @@ func add_solid_wall(rect: Rect2) -> void:
 	add_child(body)
 
 func _process(_delta: float) -> void:
+	portal_animation_time = fmod(portal_animation_time + _delta, PORTAL_FRAME_COUNT * PORTAL_FRAME_DURATION)
 	front_door_cooldown = maxf(0.0, front_door_cooldown - _delta)
-	var inside_elevator := is_player_inside_elevator()
-	player.set_physics_process(not ui.inventory_open and not ui.trade_open and not inside_elevator)
-	if inside_elevator:
+	update_hotel_front_auto_door()
+	var inside_hotel_elevator := is_player_inside_elevator()
+	var inside_department_store_elevator := is_player_inside_department_store_elevator()
+	player.set_physics_process(not ui.inventory_open and not ui.trade_open and not inside_hotel_elevator and not inside_department_store_elevator and not portal_transfer_started)
+	if inside_hotel_elevator:
 		update_elevator_controls(_delta)
+	elif inside_department_store_elevator:
+		update_department_store_elevator_controls(_delta)
 	if Input.is_action_just_pressed("interact") and not ui.inventory_open and not ui.trade_open:
 		interact()
+	# 传送门无需按键；脚下进入门洞后直接前往野区。用单次锁避免换场景前重复触发。
+	if not portal_transfer_started and GameState.can_enter_portal() and CITY_PORTAL_TRIGGER.has_point(player.global_position):
+		play_portal_departure()
 	# 房内再次碰到对应门时返回大堂。
 	if assigned_room_inside > 0 and front_door_cooldown <= 0.0:
 		for door in room_doors:
@@ -142,7 +220,7 @@ func _process(_delta: float) -> void:
 				assigned_room_inside = 0
 				player.global_position = Vector2(710, FLOOR_LEVELS[0] - 2.0)
 				player.velocity = Vector2.ZERO
-				front_door_cooldown = 0.65
+				front_door_cooldown = HOTEL_TRANSFER_COOLDOWN
 				break
 	# 大堂正面双开门读取房卡 access_tag，把玩家送到该卡对应的房间。
 	elif lobby_double_open and front_door_cooldown <= 0.0 and Rect2(615, 535, 82, 110).grow(16.0).has_point(player.global_position):
@@ -154,55 +232,95 @@ func _process(_delta: float) -> void:
 					player.global_position = Vector2(destination_x, FLOOR_LEVELS[door.floor] - 2.0)
 					player.velocity = Vector2.ZERO
 					assigned_room_inside = owned_number
-					front_door_cooldown = 0.65
+					front_door_cooldown = HOTEL_TRANSFER_COOLDOWN
 					break
 		else:
-			ui.show_notice("需要房卡")
-			front_door_cooldown = 0.65
+			front_door_cooldown = HOTEL_TRANSFER_COOLDOWN
 	queue_redraw()
+
+func play_portal_departure() -> void:
+	portal_transfer_started = true
+	player.set_physics_process(false)
+	player.velocity = Vector2.ZERO
+	# 先把角色视觉中心拉到门洞中心，再开始解体，避免动画仍停在门框下沿。
+	var centered_feet := CITY_PORTAL_RECT.get_center() + Vector2(0, 31)
+	var center_tween := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	center_tween.tween_property(player, "global_position", centered_feet, 0.35)
+	await center_tween.finished
+	await player.play_portal_disassembly()
+	GameState.prepare_portal_arrival()
+	get_tree().change_scene_to_file("res://scenes/wilderness.tscn")
+
+func play_portal_arrival() -> void:
+	portal_transfer_started = true
+	player.set_physics_process(false)
+	player.velocity = Vector2.ZERO
+	player.global_position = Vector2(CITY_PORTAL_RECT.get_center().x, GROUND_Y)
+	await player.play_portal_reassembly()
+	# 重组完成后由角色自己走出门洞，不在门中央恢复控制或瞬移到落点。
+	await player.walk_out_of_portal(CITY_PORTAL_RETURN_SPAWN)
+	player.velocity = Vector2.ZERO
+	portal_transfer_started = false
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 		var world_mouse := get_global_mouse_position()
-		if Rect2(680, 535, 165, 100).has_point(world_mouse):
-			ui.open_trade()
+		var manager_rect := Rect2(700, 548, 132, 78)
+		var lobby_door_rect := Rect2(615, 535, 80, 105)
+		if manager_rect.has_point(world_mouse):
+			if is_player_in_interaction_range(manager_rect.get_center()):
+				ui.open_trade()
 			get_viewport().set_input_as_handled()
-		elif Rect2(810, 530, 80, 115).has_point(world_mouse):
-			hotel_front_open = not hotel_front_open
-			hotel_front_collision.set_deferred("disabled", hotel_front_open)
-			play_door_sound()
-			queue_redraw()
-			get_viewport().set_input_as_handled()
-		elif Rect2(615, 535, 80, 105).has_point(world_mouse):
-			lobby_double_open = not lobby_double_open
-			lobby_double_collision.set_deferred("disabled", lobby_double_open)
-			play_door_sound()
+		elif lobby_door_rect.has_point(world_mouse):
+			if is_player_in_interaction_range(lobby_door_rect.get_center()):
+				lobby_double_open = not lobby_double_open
+				play_door_sound()
 			queue_redraw()
 			get_viewport().set_input_as_handled()
 		else:
 			for door in room_doors:
 				var rect: Rect2 = door.rect
 				if rect.grow(12.0).has_point(world_mouse):
+					if not is_player_in_interaction_range(rect.get_center()):
+						get_viewport().set_input_as_handled()
+						break
 					var tag := StringName("room_%02d" % door.number)
 					if GameState.can_open(tag):
 						opened_room_doors[tag] = not opened_room_doors.get(tag, false)
 						play_door_sound()
-						if door.side and door.has("collision"):
-							var side_collision: CollisionShape2D = door.collision
-							side_collision.set_deferred("disabled", opened_room_doors[tag])
-					else:
-						ui.show_notice("需要对应房卡")
+						if door.side:
+							sync_side_door_collisions()
 					queue_redraw()
 					get_viewport().set_input_as_handled()
 					break
 
+func update_hotel_front_auto_door() -> void:
+	var should_open := is_player_in_interaction_range(HOTEL_FRONT_DOOR_CENTER, HOTEL_AUTO_DOOR_RANGE)
+	if should_open == hotel_front_open:
+		return
+	hotel_front_open = should_open
+	hotel_front_collision.set_deferred("disabled", hotel_front_open)
+	play_door_sound()
+	queue_redraw()
+
+func is_player_in_interaction_range(target: Vector2, interaction_range: float = MOUSE_INTERACTION_RANGE) -> bool:
+	return player.global_position.distance_to(target) <= interaction_range
+
 func is_player_inside_elevator() -> bool:
 	return player.global_position.x >= 92.0 and player.global_position.x <= 225.0 and absf(player.global_position.y - elevator_y) < 28.0
+
+func is_player_inside_department_store_elevator() -> bool:
+	return (
+		player.global_position.x >= DEPARTMENT_STORE_ELEVATOR_LEFT
+		and player.global_position.x <= DEPARTMENT_STORE_ELEVATOR_RIGHT
+		and absf(player.global_position.y - department_store_elevator_y) < 28.0
+	)
 
 func update_elevator_controls(delta: float) -> void:
 	if not elevator_moving:
 		var horizontal := Input.get_axis("move_left", "move_right")
 		player.global_position.x += horizontal * 270.0 * delta
+		player.show_external_horizontal_movement(horizontal, delta)
 		# 电梯内原先直接改坐标会绕过剖面门碰撞，造成只能进不能出。
 		# 当前楼层门没被房卡解锁并右键打开时，把玩家严格限制在门外侧。
 		var exit_open := is_elevator_side_door_open()
@@ -214,39 +332,77 @@ func update_elevator_controls(delta: float) -> void:
 			elevator_target_floor = elevator_floor + 1
 			elevator_moving = true
 			play_elevator_sound(ELEVATOR_UP_SOUND)
-			ui.show_notice("电梯上行")
 		elif Input.is_action_just_pressed("move_down") and elevator_floor > 0:
 			elevator_target_floor = elevator_floor - 1
 			elevator_moving = true
 			play_elevator_sound(ELEVATOR_DOWN_SOUND)
-			ui.show_notice("电梯下行")
 	if elevator_moving:
+		player.show_external_horizontal_movement(0.0, delta)
 		var target_y: float = FLOOR_LEVELS[elevator_target_floor]
 		elevator_y = move_toward(elevator_y, target_y, 230.0 * delta)
 		player.global_position = Vector2(clampf(player.global_position.x, 105.0, 183.0), elevator_y - 2.0)
 		if is_equal_approx(elevator_y, target_y):
 			elevator_floor = elevator_target_floor
 			elevator_moving = false
+			# 到站时只读取目标楼层自己的门；其他楼层开门不能放行当前出口。
+			if not side_door_is_open_for_floor(elevator_floor):
+				player.global_position.x = minf(player.global_position.x, 175.0)
 			player.set_floor_height(elevator_y)
-			ui.show_notice("电梯到达 %d 层" % (elevator_floor + 1))
+
+func update_department_store_elevator_controls(delta: float) -> void:
+	if not department_store_elevator_moving:
+		# 电梯前后完全敞开；到站后玩家可直接从左右任意一侧走出。
+		var horizontal := Input.get_axis("move_left", "move_right")
+		player.global_position.x += horizontal * 270.0 * delta
+		player.show_external_horizontal_movement(horizontal, delta)
+		if (
+			player.global_position.x < DEPARTMENT_STORE_ELEVATOR_LEFT
+			or player.global_position.x > DEPARTMENT_STORE_ELEVATOR_RIGHT
+		):
+			return
+		if Input.is_action_just_pressed("move_up") and department_store_elevator_floor < DEPARTMENT_STORE_ELEVATOR_LEVELS.size() - 1:
+			department_store_elevator_target_floor = department_store_elevator_floor + 1
+			department_store_elevator_moving = true
+			play_elevator_sound(ELEVATOR_UP_SOUND)
+		elif Input.is_action_just_pressed("move_down") and department_store_elevator_floor > 0:
+			department_store_elevator_target_floor = department_store_elevator_floor - 1
+			department_store_elevator_moving = true
+			play_elevator_sound(ELEVATOR_DOWN_SOUND)
+	if department_store_elevator_moving:
+		player.show_external_horizontal_movement(0.0, delta)
+		var target_y: float = DEPARTMENT_STORE_ELEVATOR_LEVELS[department_store_elevator_target_floor]
+		department_store_elevator_y = move_toward(department_store_elevator_y, target_y, 230.0 * delta)
+		player.global_position = Vector2(
+			clampf(player.global_position.x, DEPARTMENT_STORE_ELEVATOR_LEFT + 18.0, DEPARTMENT_STORE_ELEVATOR_RIGHT - 18.0),
+			department_store_elevator_y - 2.0,
+		)
+		if is_equal_approx(department_store_elevator_y, target_y):
+			department_store_elevator_floor = department_store_elevator_target_floor
+			department_store_elevator_moving = false
+			player.set_floor_height(department_store_elevator_y)
 
 func is_elevator_side_door_open() -> bool:
-	# 一层大堂没有客房门；二至五层剖面门为奇数号，顶部两层为09、10号。
-	if elevator_floor <= 0:
+	return side_door_is_open_for_floor(elevator_floor)
+
+func side_door_is_open_for_floor(floor_index: int) -> bool:
+	# 一层大堂没有客房剖面门；其余楼层必须匹配该层自己的门和房卡。
+	if floor_index <= 0:
 		return true
-	var room_number := elevator_floor * 2 - 1 if elevator_floor <= 4 else elevator_floor + 4
-	var tag := StringName("room_%02d" % room_number)
-	return GameState.can_open(tag) and opened_room_doors.get(tag, false)
+	for door in room_doors:
+		if door.side and int(door.floor) == floor_index:
+			var tag := StringName("room_%02d" % door.number)
+			return GameState.can_open(tag) and opened_room_doors.get(tag, false)
+	return false
 
 func build_room_doors() -> void:
 	room_doors.clear()
 	# 二至五层：奇数号靠电梯（剖面门），偶数号在走廊内（正面门）。
 	for floor_index in range(1, 5):
 		var side_number := floor_index * 2 - 1
-		room_doors.append({"number": side_number, "floor": floor_index, "rect": Rect2(202, FLOOR_LEVELS[floor_index] - 64.0, 34, 64), "side": true})
+		room_doors.append({"number": side_number, "floor": floor_index, "rect": Rect2(202, FLOOR_LEVELS[floor_index] - 64.0, SIDE_DOOR_THICKNESS, 64), "side": true})
 		room_doors.append({"number": side_number + 1, "floor": floor_index, "rect": Rect2(650, FLOOR_LEVELS[floor_index] - 58.0, 38, 58), "side": false})
-	room_doors.append({"number": 9, "floor": 5, "rect": Rect2(202, FLOOR_LEVELS[5] - 64.0, 34, 64), "side": true})
-	room_doors.append({"number": 10, "floor": 6, "rect": Rect2(202, FLOOR_LEVELS[6] - 64.0, 34, 64), "side": true})
+	room_doors.append({"number": 9, "floor": 5, "rect": Rect2(202, FLOOR_LEVELS[5] - 64.0, SIDE_DOOR_THICKNESS, 64), "side": true})
+	room_doors.append({"number": 10, "floor": 6, "rect": Rect2(202, FLOOR_LEVELS[6] - 64.0, SIDE_DOOR_THICKNESS, 64), "side": true})
 	# 只有紧贴电梯的剖面门有实体碰撞；走廊正面门是贴墙交互物，不加碰撞。
 	for door in room_doors:
 		if not door.side:
@@ -262,13 +418,23 @@ func build_room_doors() -> void:
 		body.add_child(collision)
 		add_child(body)
 		door["collision"] = collision
+	sync_side_door_collisions()
+
+func sync_side_door_collisions() -> void:
+	# 每次切换都重算所有楼层，避免一个楼层的开门状态误用到另一层碰撞箱。
+	for door in room_doors:
+		if not door.side or not door.has("collision"):
+			continue
+		var tag := StringName("room_%02d" % door.number)
+		var collision: CollisionShape2D = door.collision
+		var should_open: bool = GameState.can_open(tag) and bool(opened_room_doors.get(tag, false))
+		collision.set_deferred("disabled", should_open)
 
 func interact() -> void:
-	var position: Vector2 = player.global_position
 	# 房间窗户可独立开关。
 	for door in room_doors:
 		var window_position := Vector2(door.rect.position.x + 90, door.rect.position.y + 16)
-		if position.distance_to(window_position) < 70.0:
+		if is_player_in_interaction_range(window_position):
 			var key := "window_%02d" % door.number
 			opened_windows[key] = not opened_windows.get(key, false)
 			ui.show_notice("窗户已%s" % ("打开" if opened_windows[key] else "关闭"))
@@ -282,42 +448,49 @@ func _on_room_purchase_requested(room_number: int, price: int) -> void:
 func _draw() -> void:
 	draw_biomes()
 	draw_hotel()
+	draw_department_store()
+	draw_active_portal(CITY_PORTAL_RECT)
+
+func draw_active_portal(target_rect: Rect2) -> void:
+	var frame_index := int(portal_animation_time / PORTAL_FRAME_DURATION) % PORTAL_FRAME_COUNT
+	draw_texture_rect(ACTIVE_PORTAL_FRAMES[frame_index], target_rect, false)
 
 func draw_biomes() -> void:
-	# 远处红蓝楼房固定在屏幕坐标；只有平台、梯子和酒店等近景随摄像机移动。
+	# 远处红蓝楼房固定在屏幕坐标；近景地面和建筑随摄像机移动。
 	var visible_origin := get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO
 	draw_texture_rect(CITY_BACKGROUND, Rect2(visible_origin, Vector2(1280, 720)), false)
-	for platform in ORIGINAL_PLATFORMS:
-		var visual_height := 62.0 if platform.position.y == GROUND_Y else 54.0
-		draw_tiled_strip(STONE_PLATFORM, Rect2(platform.position.x, platform.position.y, platform.size.x, visual_height), visual_height)
-	for ladder_index in range(ORIGINAL_LADDERS.size()):
-		# 旧地图第一架室外梯子位于酒店占地内；酒店显示时不能穿进楼层。
-		if ladder_index == 0:
-			continue
-		var ladder: Rect2 = ORIGINAL_LADDERS[ladder_index]
-		draw_line(ladder.position + Vector2(10, 0), ladder.position + Vector2(10, ladder.size.y), Color("#a97635"), 5.0)
-		draw_line(ladder.position + Vector2(ladder.size.x - 10, 0), ladder.position + Vector2(ladder.size.x - 10, ladder.size.y), Color("#a97635"), 5.0)
-		for rung_y in range(int(ladder.position.y + 12), int(ladder.end.y), 22):
-			draw_line(Vector2(ladder.position.x + 10, rung_y), Vector2(ladder.end.x - 10, rung_y), Color("#a97635"), 5.0)
+	draw_tiled_strip(STONE_PLATFORM, Rect2(WORLD_GROUND.position.x, WORLD_GROUND.position.y, WORLD_GROUND.size.x, 62), 62.0)
 
 func draw_hotel() -> void:
 	# 酒店直接嵌在迷雾都市中：左侧电梯井、右侧临街入口。
+	draw_hotel_gable()
 	draw_rect(Rect2(78, -140, 790, 788), Color(0.10, 0.09, 0.075, 0.96))
-	draw_rect(Rect2(78, -140, 790, 788), Color("#91816a"), false, 5.0)
+	# 客房正面使用木墙；低层左右分房，顶部两层各是一间通房。
+	for floor_index in range(1, FLOOR_LEVELS.size()):
+		var room_top := FLOOR_LEVELS[floor_index] - FLOOR_HEIGHT
+		var room_height := FLOOR_HEIGHT - 8.0
+		if floor_index <= 4:
+			draw_texture_rect(WOOD_BACK_WALL, Rect2(236, room_top, 312, room_height), false)
+			draw_texture_rect(WOOD_BACK_WALL, Rect2(562, room_top, 306, room_height), false)
+		else:
+			draw_texture_rect(WOOD_BACK_WALL, Rect2(236, room_top, 632, room_height), false)
 	for floor_y in FLOOR_LEVELS:
 		draw_tiled_strip(WOOD_FLOOR, Rect2(205, floor_y - 8, 663, 18), 18.0)
-	# 二至五层按旧版分成左右两间，隔墙不是背景装饰。
+	# 二至五层的房内隔墙改用木墙剖面，实体碰撞保持原尺寸。
 	for floor_index in range(1, 5):
 		var wall_top := FLOOR_LEVELS[floor_index] - FLOOR_HEIGHT
-		draw_vertical_tiled_strip(STONE_PLATFORM, Rect2(548, wall_top, 14, FLOOR_HEIGHT))
+		draw_texture_rect(WOOD_WALL_SECTION, Rect2(548, wall_top, 14, FLOOR_HEIGHT), false)
 	# 电梯井保持石质，不铺木板。
 	draw_rect(Rect2(92, -110, 104, 740), Color("#252b2b"))
+	# 酒店最外圈改用石墙剖面，顶部使用同系列石质屋顶。
+	draw_vertical_texture_strip(STONE_WALL_SECTION, Rect2(78, -112, 22, 760))
+	draw_vertical_texture_strip(STONE_WALL_SECTION, Rect2(846, -112, 22, 652))
+	draw_texture_rect(STONE_ROOF_SECTION, Rect2(78, -140, 790, 28), false)
 	draw_texture_rect(ELEVATOR_GATE, Rect2(105, elevator_y - 68, 78, 68), false)
-	draw_string(ThemeDB.fallback_font, Vector2(95, 104), "电梯", HORIZONTAL_ALIGNMENT_CENTER, 100, 16, Color("#e1d6bf"))
 	# 临街剖面门开关时始终可见；开启时门页向墙侧收拢。
-	draw_texture_rect(SIDE_DOOR, Rect2(852 if hotel_front_open else 832, 566, 10 if hotel_front_open else 30, 64), false)
+	draw_texture_rect(SIDE_DOOR, Rect2(860 if hotel_front_open else 850, 566, 6 if hotel_front_open else SIDE_DOOR_THICKNESS, 64), false)
 	# 大堂经理和柜台保持在一层净高以内。
-	draw_texture_rect(MANAGER, Rect2(690, 548, 142, 78), false)
+	draw_texture_rect(MANAGER, Rect2(707, 565, 108, 61), false)
 	# 经理柜台旁的双开门通往电梯与客房区。
 	if not lobby_double_open:
 		draw_texture_rect(FRONT_DOOR, Rect2(632, 550, 24, 80), false)
@@ -350,6 +523,207 @@ func draw_hotel() -> void:
 			draw_rect(Rect2(window_position + Vector2(6, 7), Vector2(14, 29)), Color("#34464d"))
 			draw_rect(Rect2(window_position + Vector2(22, 7), Vector2(14, 29)), Color("#34464d"))
 			draw_line(window_position + Vector2(21, 6), window_position + Vector2(21, 37), Color("#151c1f"), 2.0)
+
+func draw_hotel_gable() -> void:
+	# 木墙是正面的三角填充；三条石墙边由一段段真实剖面墙拼成，不再整块涂成石头色。
+	var inner_points := PackedVector2Array([
+		Vector2(91, -139), Vector2(473, -198), Vector2(855, -139),
+	])
+	draw_colored_polygon(inner_points, Color("#a9652e"))
+	draw_gable_wood_face(Vector2(473, -198), -139.0, 382.0)
+	draw_tiled_wall_edge(STONE_WALL_SECTION, Vector2(78, -140), Vector2(473, -205), 20.0)
+	draw_tiled_wall_edge(STONE_WALL_SECTION, Vector2(473, -205), Vector2(868, -140), 20.0)
+	draw_tiled_wall_edge(STONE_WALL_SECTION, Vector2(78, -140), Vector2(868, -140), 20.0)
+	var sign_color := Color("#4f2c1b")
+	draw_string(ThemeDB.fallback_font, Vector2(403, -169), "酒店", HORIZONTAL_ALIGNMENT_CENTER, 140, 21, sign_color)
+	draw_string(ThemeDB.fallback_font, Vector2(398, -148), "HOTEL", HORIZONTAL_ALIGNMENT_CENTER, 150, 13, sign_color)
+
+func draw_gable_wood_face(apex: Vector2, base_y: float, base_half_width: float) -> void:
+	# 把木质正面墙按窄横带切进三角形，避免三角 UV 映射在运行时变透明。
+	var band_count := 18
+	var total_height := base_y - apex.y
+	var source_size := WOOD_BACK_WALL.get_size()
+	for band_index in band_count:
+		var top_ratio := float(band_index) / float(band_count)
+		var bottom_ratio := float(band_index + 1) / float(band_count)
+		var band_top := apex.y + total_height * top_ratio
+		var band_bottom := apex.y + total_height * bottom_ratio
+		var half_width := base_half_width * bottom_ratio
+		draw_texture_rect_region(
+			WOOD_BACK_WALL,
+			Rect2(apex.x - half_width, band_top, half_width * 2.0, band_bottom - band_top + 0.5),
+			Rect2(0, source_size.y * top_ratio, source_size.x, source_size.y / float(band_count) + 1.0),
+		)
+
+func draw_tiled_wall_edge(texture: Texture2D, start: Vector2, finish: Vector2, thickness: float) -> void:
+	var edge := finish - start
+	var total_length := edge.length()
+	if total_length <= 0.0:
+		return
+	var direction := edge / total_length
+	var segment_length := 38.0
+	var segment_count := ceili(total_length / segment_length)
+	var actual_length := total_length / float(segment_count)
+	var angle := edge.angle()
+	for segment_index in segment_count:
+		var center := start + direction * (actual_length * (float(segment_index) + 0.5))
+		draw_set_transform(center, angle)
+		draw_texture_rect(texture, Rect2(-actual_length * 0.52, -thickness * 0.5, actual_length * 1.04, thickness), false)
+	draw_set_transform(Vector2.ZERO, 0.0)
+
+func draw_department_store() -> void:
+	# 石阶最高点与百货大楼最低点相隔 110 像素，中央电梯连接这段高度。
+	draw_rect(
+		Rect2(DEPARTMENT_STORE_LEFT, -360, DEPARTMENT_STORE_RIGHT - DEPARTMENT_STORE_LEFT, 770),
+		Color(0.10, 0.09, 0.075, 0.96),
+	)
+	for step in DEPARTMENT_STORE_STEPS:
+		draw_stone_step(step)
+	for floor_index in range(DEPARTMENT_STORE_FLOOR_LEVELS.size()):
+		var floor_top := DEPARTMENT_STORE_FLOOR_LEVELS[floor_index] - FLOOR_HEIGHT
+		draw_texture_rect(
+			WOOD_BACK_WALL,
+			Rect2(DEPARTMENT_STORE_INNER_LEFT, floor_top, DEPARTMENT_STORE_ELEVATOR_LEFT - DEPARTMENT_STORE_INNER_LEFT, FLOOR_HEIGHT - 8.0),
+			false,
+		)
+		draw_texture_rect(
+			WOOD_BACK_WALL,
+			Rect2(DEPARTMENT_STORE_ELEVATOR_RIGHT, floor_top, DEPARTMENT_STORE_INNER_RIGHT - DEPARTMENT_STORE_ELEVATOR_RIGHT, FLOOR_HEIGHT - 8.0),
+			false,
+		)
+	# 中央井道从地面入口一直贯穿到七层，不绘制任何门页。
+	draw_rect(
+		Rect2(DEPARTMENT_STORE_ELEVATOR_LEFT, -332, DEPARTMENT_STORE_ELEVATOR_RIGHT - DEPARTMENT_STORE_ELEVATOR_LEFT, 852),
+		Color("#202728"),
+	)
+	# 井道入口下方填满石砖，顶部正好与最高台阶和电梯入口齐平。
+	draw_stone_step(DEPARTMENT_STORE_ELEVATOR_BASE)
+	for floor_y in DEPARTMENT_STORE_FLOOR_LEVELS:
+		draw_tiled_strip(
+			WOOD_FLOOR,
+			Rect2(DEPARTMENT_STORE_INNER_LEFT, floor_y - 8, DEPARTMENT_STORE_ELEVATOR_LEFT - DEPARTMENT_STORE_INNER_LEFT, 18),
+			18.0,
+		)
+		draw_tiled_strip(
+			WOOD_FLOOR,
+			Rect2(DEPARTMENT_STORE_ELEVATOR_RIGHT, floor_y - 8, DEPARTMENT_STORE_INNER_RIGHT - DEPARTMENT_STORE_ELEVATOR_RIGHT, 18),
+			18.0,
+		)
+	# 一层左侧为武器/弹药货架、右侧为售货员柜台；二层起使用白色贴纸货架。
+	draw_department_store_shelves()
+	# 外圈使用石墙与平顶，不绘制酒店式三角尖顶。
+	draw_vertical_texture_strip(STONE_WALL_SECTION, Rect2(DEPARTMENT_STORE_LEFT, -332, 22, 742))
+	draw_vertical_texture_strip(STONE_WALL_SECTION, Rect2(DEPARTMENT_STORE_RIGHT - 22, -332, 22, 742))
+	draw_texture_rect(
+		STONE_ROOF_SECTION,
+		Rect2(DEPARTMENT_STORE_LEFT, -360, DEPARTMENT_STORE_RIGHT - DEPARTMENT_STORE_LEFT, 28),
+		false,
+	)
+	# 电梯轿厢只画开放框架和承重平台，不在左右两侧安装门。
+	draw_rect(
+		Rect2(DEPARTMENT_STORE_ELEVATOR_LEFT + 10, department_store_elevator_y - 72, DEPARTMENT_STORE_ELEVATOR_RIGHT - DEPARTMENT_STORE_ELEVATOR_LEFT - 20, 72),
+		Color("#7d8988"),
+		false,
+		3.0,
+	)
+	draw_tiled_strip(
+		STONE_PLATFORM,
+		Rect2(DEPARTMENT_STORE_ELEVATOR_LEFT + 8, department_store_elevator_y - 8, DEPARTMENT_STORE_ELEVATOR_RIGHT - DEPARTMENT_STORE_ELEVATOR_LEFT - 16, 16),
+		16.0,
+	)
+
+func draw_stone_step(step: Rect2) -> void:
+	# 先铺不透明石质底层，再叠石砖纹理，封住透明边缘及上下左右接缝。
+	draw_rect(step, Color("#46545a"))
+	var band_y := step.position.y
+	while band_y < step.end.y:
+		var band_height := minf(22.0, step.end.y - band_y)
+		draw_tiled_strip(STONE_PLATFORM, Rect2(step.position.x, band_y, step.size.x, band_height), band_height)
+		band_y += 22.0
+
+func draw_department_store_shelves() -> void:
+	var shelf_x_positions: Array[float] = [1130.0, 1272.0, 1568.0, 1710.0]
+	# 一层只有一个货架陈列商品：左列三层匕首、右列三层子弹；其余货架保持空。
+	var first_floor_y := DEPARTMENT_STORE_FLOOR_LEVELS[0] - 80.0
+	draw_stocked_department_store_shelf(Rect2(1130, first_floor_y, 120, 80), STORE_DAGGER, STORE_AMMO)
+	draw_department_store_shelf(Rect2(1272, first_floor_y, 120, 80))
+	# 电梯右手边放新版柜台和柜台内售货员。
+	draw_department_store_counter(Rect2(1630, DEPARTMENT_STORE_FLOOR_LEVELS[0] - 80, 120, 80))
+
+	for floor_index in range(1, DEPARTMENT_STORE_FLOOR_LEVELS.size()):
+		var shelf_y := DEPARTMENT_STORE_FLOOR_LEVELS[floor_index] - 80.0
+		for shelf_position_index in shelf_x_positions.size():
+			var shelf_x := shelf_x_positions[shelf_position_index]
+			var shelf_rect := Rect2(shelf_x, shelf_y, 120, 80)
+			if floor_index == 1 and shelf_position_index == 0:
+				# 二层也只用一个货架：面包与汉堡各占唯一一列，三个层板摆满。
+				draw_stocked_department_store_shelf(shelf_rect, STORE_BREAD, STORE_GIANT_BURGER)
+			else:
+				draw_department_store_shelf(shelf_rect)
+
+func draw_stocked_department_store_shelf(rect: Rect2, left_item: Texture2D, right_item: Texture2D) -> void:
+	draw_department_store_shelf(rect)
+	# 三个数值是三块实际承重板的顶面，不是三个空白格的中心。
+	var shelf_bottom_offsets: Array[float] = [36.0, 60.0, 80.0]
+	for bottom_offset in shelf_bottom_offsets:
+		draw_store_shelf_item(left_item, Vector2(rect.position.x + 30.0, rect.position.y + bottom_offset), true)
+		draw_store_shelf_item(right_item, Vector2(rect.position.x + 90.0, rect.position.y + bottom_offset), false)
+
+func draw_store_shelf_item(texture: Texture2D, bottom_center: Vector2, wide: bool) -> void:
+	# 不再裁切图标；完整 PNG 整体向上抬一条长横线的视觉高度，保留所有边缘与透明留白。
+	var item_size := Vector2(36, 18) if wide else Vector2(22, 22)
+	var lifted_bottom := bottom_center - Vector2(0, 20)
+	draw_texture_rect(
+		texture,
+		Rect2(lifted_bottom - Vector2(item_size.x * 0.5, item_size.y), item_size),
+		false,
+	)
+
+func draw_department_store_shelf(rect: Rect2) -> void:
+	# v3 原图的孔洞里带有不透明白底。按原图分片只绘制金属构件，孔洞直接透出后方木墙。
+	var source_size := DEPARTMENT_STORE_SHELF.get_size()
+	var source_parts: Array[Rect2] = [
+		Rect2(78, 42, 1384, 138),   # 顶梁、角帽和上方贴纸
+		Rect2(74, 42, 126, 930),    # 左立柱和底脚
+		Rect2(690, 140, 152, 832),  # 中央分隔柱
+		Rect2(1340, 42, 126, 930),  # 右立柱和底脚
+		Rect2(88, 410, 1370, 82),   # 中层横梁与贴纸
+		Rect2(88, 724, 1370, 84),   # 下层横梁与贴纸
+	]
+	for source_rect in source_parts:
+		var normalized_position := source_rect.position / source_size
+		var normalized_size := source_rect.size / source_size
+		var target_rect := Rect2(
+			rect.position + normalized_position * rect.size,
+			normalized_size * rect.size,
+		)
+		draw_texture_rect_region(DEPARTMENT_STORE_SHELF, target_rect, source_rect)
+
+func draw_department_store_counter(rect: Rect2) -> void:
+	# 原图两名售货员的手臂内侧带有不透明白块：保留帽子、脸和完整柜台，身体线条按原比例重绘。
+	var source_size := DEPARTMENT_STORE_COUNTER.get_size()
+	var preserved_parts: Array[Rect2] = [
+		Rect2(385, 60, 275, 305),
+		Rect2(885, 60, 275, 305),
+		Rect2(0, 495, source_size.x, source_size.y - 495),
+	]
+	for source_rect in preserved_parts:
+		var target_rect := Rect2(
+			rect.position + source_rect.position / source_size * rect.size,
+			source_rect.size / source_size * rect.size,
+		)
+		draw_texture_rect_region(DEPARTMENT_STORE_COUNTER, target_rect, source_rect)
+	var scale_to_rect := rect.size / source_size
+	for body_center_x in [520.0, 1015.0]:
+		var neck := rect.position + Vector2(body_center_x, 350) * scale_to_rect
+		var shoulder := rect.position + Vector2(body_center_x, 375) * scale_to_rect
+		var counter_edge := rect.position + Vector2(body_center_x, 505) * scale_to_rect
+		var left_hand := rect.position + Vector2(body_center_x - 72, 505) * scale_to_rect
+		var right_hand := rect.position + Vector2(body_center_x + 72, 505) * scale_to_rect
+		var line_width := maxf(1.4, 17.0 * scale_to_rect.x)
+		draw_line(neck, counter_edge, Color("#090909"), line_width, true)
+		draw_polyline(PackedVector2Array([shoulder, rect.position + Vector2(body_center_x - 52, 420) * scale_to_rect, left_hand]), Color("#090909"), line_width, true)
+		draw_polyline(PackedVector2Array([shoulder, rect.position + Vector2(body_center_x + 52, 420) * scale_to_rect, right_hand]), Color("#090909"), line_width, true)
 
 func draw_front_room_door(rect: Rect2, is_open: bool, tint: Color) -> void:
 	if not is_open:
@@ -388,8 +762,18 @@ func draw_tiled_strip(texture: Texture2D, target: Rect2, tile_height: float) -> 
 		)
 		draw_x += tile_width
 
-func draw_vertical_tiled_strip(texture: Texture2D, target: Rect2) -> void:
-	# 将小石板路旋转九十度后重复铺设，碰撞范围仍严格对应竖墙。
-	draw_set_transform(Vector2(target.end.x, target.position.y), PI / 2.0)
-	draw_tiled_strip(texture, Rect2(0, 0, target.size.y, target.size.x), target.size.x)
-	draw_set_transform(Vector2.ZERO, 0.0)
+func draw_vertical_texture_strip(texture: Texture2D, target: Rect2) -> void:
+	# 竖向墙体素材按原始宽高比重复，最后一段只裁切，避免把石块拉成长条。
+	var texture_size := texture.get_size()
+	var tile_height := target.size.x * texture_size.y / texture_size.x
+	var draw_y := target.position.y
+	while draw_y < target.end.y:
+		var remaining := target.end.y - draw_y
+		var height := minf(tile_height, remaining)
+		var source_height := texture_size.y * height / tile_height
+		draw_texture_rect_region(
+			texture,
+			Rect2(target.position.x, draw_y, target.size.x, height),
+			Rect2(0, 0, texture_size.x, source_height),
+		)
+		draw_y += tile_height

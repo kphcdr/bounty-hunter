@@ -63,3 +63,9 @@ Suggested in-game credit: `RPG_Town_Ambience_1 — Hitctrl (CC BY 3.0)`
 - Metal gear layer: `Turn crank_Squeak_Old_Metal_Machine_Loop.wav` by AslakHostaker — CC0
   - Source: https://freesound.org/people/AslakHostaker/sounds/395041/
 - Derived game assets: the wooden latch is layered with hinge creaks; elevator recordings are layered with direction-shaped metal gear and crank movement.
+
+## Purchase success sound effect
+
+- Coins: `Purchasing Sound Effect` by Spring Spring — CC0
+  - Source: https://opengameart.org/content/purchasing-sound-effect
+- Derived game asset: filtered and peak-controlled coin jingling used only after a purchase succeeds.

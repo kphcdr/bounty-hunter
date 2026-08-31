@@ -2,27 +2,34 @@ extends Node
 
 signal changed
 signal notice_requested(text: String)
+signal purchase_succeeded(item_name: String)
 
 const MAX_HEALTH := 10
 const MAX_HUNGER := 9
 const INVENTORY_COLUMNS := 6
 const INVENTORY_ROWS := 4
+const PORTAL_REENTRY_COOLDOWN := 2.0
 
 var health := MAX_HEALTH
 var hunger := MAX_HUNGER
 var currency := 100
+var ammo := 3
 var hunger_clock := 0.0
 var damage_clock := 0.0
 var heal_clock := 0.0
 var access_tags: Dictionary = {}
+var portal_cooldown_remaining := 0.0
+var portal_arrival_pending := false
 
 # cells 是相对 origin 的真实占格；匕首只占左下和右上，不占另外两格。
 var items: Array[Dictionary] = [
 	{"id": &"dagger", "name": "匕首", "kind": &"dagger", "origin": Vector2i(0, 0), "cells": [Vector2i(0, 1), Vector2i(1, 0)], "rotation": 0},
 	{"id": &"bread_1", "name": "面包", "kind": &"bread", "origin": Vector2i(2, 0), "cells": [Vector2i(0, 0), Vector2i(1, 0)], "rotation": 0},
+	{"id": &"giant_burger_1", "name": "超级无敌大汉堡", "kind": &"giant_burger", "origin": Vector2i(4, 0), "cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "rotation": 0, "servings": 2},
 ]
 
 func _process(delta: float) -> void:
+	portal_cooldown_remaining = maxf(0.0, portal_cooldown_remaining - delta)
 	hunger_clock += delta
 	if hunger_clock >= 90.0:
 		hunger_clock -= 90.0
@@ -44,6 +51,19 @@ func _process(delta: float) -> void:
 			changed.emit()
 	else:
 		heal_clock = 0.0
+
+func prepare_portal_arrival() -> void:
+	portal_arrival_pending = true
+	portal_cooldown_remaining = PORTAL_REENTRY_COOLDOWN
+
+func consume_portal_arrival() -> bool:
+	if not portal_arrival_pending:
+		return false
+	portal_arrival_pending = false
+	return true
+
+func can_enter_portal() -> bool:
+	return portal_cooldown_remaining <= 0.0
 
 func can_open(tag: StringName) -> bool:
 	return tag.is_empty() or access_tags.has(tag) or access_tags.has(&"master_key")
@@ -73,6 +93,7 @@ func buy_room(room_number: int, price: int) -> bool:
 	access_tags[tag] = true
 	items.append({"id": StringName("card_%02d" % room_number), "name": "%02d号房卡" % room_number, "kind": &"card", "origin": free_cell, "cells": [Vector2i.ZERO], "access_tag": tag})
 	notice_requested.emit("购买了 %02d 号房" % room_number)
+	purchase_succeeded.emit("%02d号房卡" % room_number)
 	changed.emit()
 	return true
 
@@ -87,6 +108,38 @@ func consume_bread(item_id: StringName) -> bool:
 			notice_requested.emit("吃下面包，饥饿恢复 2 点")
 			changed.emit()
 			return true
+	return false
+
+func consume_giant_burger(item_id: StringName) -> bool:
+	for index in items.size():
+		var item := items[index]
+		if item.id != item_id or item.kind != &"giant_burger":
+			continue
+		if hunger >= MAX_HUNGER:
+			notice_requested.emit("现在还不饿")
+			return false
+		var servings := int(item.get("servings", 2)) - 1
+		hunger = mini(MAX_HUNGER, hunger + 4)
+		if servings > 0:
+			items[index]["servings"] = servings
+			items[index]["name"] = "还剩一半的超级无敌大汉堡"
+			notice_requested.emit("吃掉一半汉堡，饥饿恢复 4 点")
+		else:
+			items.remove_at(index)
+			notice_requested.emit("吃完超级无敌大汉堡，饥饿恢复 4 点")
+		changed.emit()
+		return true
+	return false
+
+func consume_food(item_id: StringName) -> bool:
+	for item in items:
+		if item.id != item_id:
+			continue
+		if item.kind == &"bread":
+			return consume_bread(item_id)
+		if item.kind == &"giant_burger":
+			return consume_giant_burger(item_id)
+		return false
 	return false
 
 func take_damage(amount: int) -> void:
@@ -120,7 +173,7 @@ func move_item(item_id: StringName, target: Vector2i) -> bool:
 func rotate_item(item_id: StringName, direction: int = 1) -> bool:
 	var blocked := occupied_cells(item_id)
 	for item in items:
-		if item.id != item_id or item.kind == &"card":
+		if item.id != item_id:
 			continue
 		var rotated: Array[Vector2i] = []
 		for offset in item.cells:
