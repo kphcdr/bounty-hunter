@@ -9,6 +9,8 @@ const MAX_HUNGER := 9
 const INVENTORY_COLUMNS := 6
 const INVENTORY_ROWS := 4
 const PORTAL_REENTRY_COOLDOWN := 2.0
+const DAY_CYCLE_SECONDS := 720.0
+const DAY_START_FRACTION := 0.235
 
 var health := MAX_HEALTH
 var hunger := MAX_HUNGER
@@ -20,6 +22,13 @@ var heal_clock := 0.0
 var access_tags: Dictionary = {}
 var portal_cooldown_remaining := 0.0
 var portal_arrival_pending := false
+var portal_reentry_locked := false
+var day_cycle_time := DAY_CYCLE_SECONDS * DAY_START_FRACTION
+
+func _ready() -> void:
+	# 仅供自动截图验收指定时刻；正常游戏始终从日出前开始并连续计时。
+	if OS.has_environment("BOUNTY_DAY_FRACTION"):
+		day_cycle_time = DAY_CYCLE_SECONDS * clampf(OS.get_environment("BOUNTY_DAY_FRACTION").to_float(), 0.0, 0.9999)
 
 # cells 是相对 origin 的真实占格；匕首只占左下和右上，不占另外两格。
 var items: Array[Dictionary] = [
@@ -30,6 +39,7 @@ var items: Array[Dictionary] = [
 
 func _process(delta: float) -> void:
 	portal_cooldown_remaining = maxf(0.0, portal_cooldown_remaining - delta)
+	day_cycle_time = fmod(day_cycle_time + delta, DAY_CYCLE_SECONDS)
 	hunger_clock += delta
 	if hunger_clock >= 90.0:
 		hunger_clock -= 90.0
@@ -52,9 +62,59 @@ func _process(delta: float) -> void:
 	else:
 		heal_clock = 0.0
 
+func day_fraction() -> float:
+	return fposmod(day_cycle_time / DAY_CYCLE_SECONDS, 1.0)
+
+func sun_progress() -> float:
+	return clampf((day_fraction() - 0.25) / 0.5, 0.0, 1.0)
+
+func sun_elevation() -> float:
+	var fraction := day_fraction()
+	if fraction < 0.25 or fraction > 0.75:
+		return 0.0
+	return sin(sun_progress() * PI)
+
+func sun_horizontal_direction() -> float:
+	# 日出在左，光线把影子投向右；日落时方向反转。
+	return cos(sun_progress() * PI)
+
+func shadow_length() -> float:
+	var elevation := sun_elevation()
+	if elevation <= 0.0:
+		return 12.0
+	return lerpf(190.0, 24.0, pow(elevation, 0.55))
+
+func shadow_opacity() -> float:
+	var elevation := sun_elevation()
+	if elevation <= 0.0:
+		return 0.08
+	return lerpf(0.18, 0.30, sqrt(elevation))
+
+func world_light_color() -> Color:
+	var fraction := day_fraction()
+	if fraction < 0.18:
+		return Color("#30384f")
+	if fraction < 0.25:
+		return blend_day_color(Color("#30384f"), Color("#e0a579"), inverse_lerp(0.18, 0.25, fraction))
+	if fraction < 0.36:
+		return blend_day_color(Color("#e0a579"), Color("#fff4dc"), inverse_lerp(0.25, 0.36, fraction))
+	if fraction < 0.64:
+		return Color("#fff4dc")
+	if fraction < 0.75:
+		return blend_day_color(Color("#fff4dc"), Color("#d98767"), inverse_lerp(0.64, 0.75, fraction))
+	if fraction < 0.84:
+		return blend_day_color(Color("#d98767"), Color("#30384f"), inverse_lerp(0.75, 0.84, fraction))
+	return Color("#30384f")
+
+func blend_day_color(from: Color, to: Color, amount: float) -> Color:
+	var smooth_amount := smoothstep(0.0, 1.0, clampf(amount, 0.0, 1.0))
+	return from.lerp(to, smooth_amount)
+
 func prepare_portal_arrival() -> void:
 	portal_arrival_pending = true
-	portal_cooldown_remaining = PORTAL_REENTRY_COOLDOWN
+	# 抵达、重组和走出门洞期间保持锁定；这段时间不消耗两秒冷却。
+	portal_reentry_locked = true
+	portal_cooldown_remaining = 0.0
 
 func consume_portal_arrival() -> bool:
 	if not portal_arrival_pending:
@@ -62,8 +122,13 @@ func consume_portal_arrival() -> bool:
 	portal_arrival_pending = false
 	return true
 
+func start_portal_reentry_cooldown() -> void:
+	# 只在角色完成抵达动画并走到安全落点后，才正式开始计算两秒。
+	portal_reentry_locked = false
+	portal_cooldown_remaining = PORTAL_REENTRY_COOLDOWN
+
 func can_enter_portal() -> bool:
-	return portal_cooldown_remaining <= 0.0
+	return not portal_reentry_locked and portal_cooldown_remaining <= 0.0
 
 func can_open(tag: StringName) -> bool:
 	return tag.is_empty() or access_tags.has(tag) or access_tags.has(&"master_key")

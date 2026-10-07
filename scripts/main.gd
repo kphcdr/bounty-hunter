@@ -96,10 +96,15 @@ var door_audio: AudioStreamPlayer
 var elevator_audio: AudioStreamPlayer
 var portal_animation_time := 0.0
 var portal_transfer_started := false
+var world_light: CanvasModulate
 
 func _ready() -> void:
 	# 每次启动都从酒店右侧的室外地面开始，禁止沿用屋顶验收镜头的位置。
 	player.global_position = HOTEL_OUTSIDE_SPAWN
+	world_light = CanvasModulate.new()
+	world_light.name = "DayNightTint"
+	add_child(world_light)
+	world_light.color = GameState.world_light_color()
 	music_restart_timer.wait_time = CITY_MUSIC_RESTART_DELAY
 	city_music.finished.connect(_on_city_music_finished)
 	music_restart_timer.timeout.connect(_restart_city_music)
@@ -112,6 +117,15 @@ func _ready() -> void:
 	queue_redraw()
 	if GameState.consume_portal_arrival():
 		play_portal_arrival.call_deferred()
+	if OS.has_environment("BOUNTY_CITY_SCREENSHOT"):
+		capture_city_validation_frame.call_deferred()
+
+func capture_city_validation_frame() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var output_path := OS.get_environment("BOUNTY_CITY_SCREENSHOT")
+	get_viewport().get_texture().get_image().save_png(output_path)
+	get_tree().quit()
 
 func _on_city_music_finished() -> void:
 	music_restart_timer.start()
@@ -198,6 +212,7 @@ func add_solid_wall(rect: Rect2) -> void:
 
 func _process(_delta: float) -> void:
 	portal_animation_time = fmod(portal_animation_time + _delta, PORTAL_FRAME_COUNT * PORTAL_FRAME_DURATION)
+	world_light.color = GameState.world_light_color()
 	front_door_cooldown = maxf(0.0, front_door_cooldown - _delta)
 	update_hotel_front_auto_door()
 	var inside_hotel_elevator := is_player_inside_elevator()
@@ -260,6 +275,7 @@ func play_portal_arrival() -> void:
 	# 重组完成后由角色自己走出门洞，不在门中央恢复控制或瞬移到落点。
 	await player.walk_out_of_portal(CITY_PORTAL_RETURN_SPAWN)
 	player.velocity = Vector2.ZERO
+	GameState.start_portal_reentry_cooldown()
 	portal_transfer_started = false
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -447,6 +463,7 @@ func _on_room_purchase_requested(room_number: int, price: int) -> void:
 
 func _draw() -> void:
 	draw_biomes()
+	draw_city_shadows()
 	draw_hotel()
 	draw_department_store()
 	draw_active_portal(CITY_PORTAL_RECT)
@@ -459,7 +476,60 @@ func draw_biomes() -> void:
 	# 远处红蓝楼房固定在屏幕坐标；近景地面和建筑随摄像机移动。
 	var visible_origin := get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO
 	draw_texture_rect(CITY_BACKGROUND, Rect2(visible_origin, Vector2(1280, 720)), false)
+	draw_celestial_cycle(visible_origin)
 	draw_tiled_strip(STONE_PLATFORM, Rect2(WORLD_GROUND.position.x, WORLD_GROUND.position.y, WORLD_GROUND.size.x, 62), 62.0)
+
+func draw_celestial_cycle(visible_origin: Vector2) -> void:
+	var fraction := GameState.day_fraction()
+	if fraction >= 0.22 and fraction <= 0.78:
+		var progress := clampf((fraction - 0.22) / 0.56, 0.0, 1.0)
+		var center := visible_origin + Vector2(
+			lerpf(70.0, 1210.0, progress),
+			390.0 - sin(progress * PI) * 320.0,
+		)
+		var warmth := 1.0 - GameState.sun_elevation()
+		var sun_color := Color("#fff1a8").lerp(Color("#f29a57"), warmth * 0.72)
+		draw_circle(center, 34.0, Color(sun_color, 0.10))
+		draw_circle(center, 24.0, Color(sun_color, 0.22))
+		draw_circle(center, 14.0, sun_color)
+	else:
+		var night_progress := (fraction - 0.75) / 0.5 if fraction >= 0.75 else (fraction + 0.25) / 0.5
+		night_progress = clampf(night_progress, 0.0, 1.0)
+		var moon_center := visible_origin + Vector2(
+			lerpf(70.0, 1210.0, night_progress),
+			385.0 - sin(night_progress * PI) * 295.0,
+		)
+		draw_circle(moon_center, 18.0, Color(0.72, 0.80, 0.96, 0.16))
+		draw_circle(moon_center, 10.0, Color("#dbe3ef"))
+
+func draw_city_shadows() -> void:
+	# 影子直接画进世界背景层：柔边外影、实体核心和收窄远端形成伪 3D 透视。
+	draw_projected_shadow(Vector2(473, GROUND_Y), 790.0, 740.0)
+	draw_projected_shadow(Vector2((DEPARTMENT_STORE_LEFT + DEPARTMENT_STORE_RIGHT) * 0.5, GROUND_Y), DEPARTMENT_STORE_RIGHT - DEPARTMENT_STORE_LEFT, 900.0)
+	draw_projected_shadow(Vector2(CITY_PORTAL_RECT.get_center().x, CITY_PORTAL_RECT.end.y), 92.0, 153.0)
+	draw_projected_shadow(player.global_position, 28.0, 62.0)
+
+func draw_projected_shadow(anchor: Vector2, object_width: float, object_height: float) -> void:
+	var height_factor := clampf(object_height / 90.0, 0.45, 2.2)
+	var length := GameState.shadow_length() * height_factor
+	var direction := GameState.sun_horizontal_direction()
+	var offset := Vector2(direction * length, minf(66.0, 7.0 + length * 0.18))
+	var far_width := maxf(8.0, object_width * 0.22)
+	var opacity := GameState.shadow_opacity()
+	var outer := PackedVector2Array([
+		anchor + Vector2(-object_width * 0.5 - 5.0, 0),
+		anchor + Vector2(object_width * 0.5 + 5.0, 0),
+		anchor + offset + Vector2(far_width * 0.5 + 9.0, 5.0),
+		anchor + offset + Vector2(-far_width * 0.5 - 9.0, 5.0),
+	])
+	var core := PackedVector2Array([
+		anchor + Vector2(-object_width * 0.5, 0),
+		anchor + Vector2(object_width * 0.5, 0),
+		anchor + offset + Vector2(far_width * 0.5, 0),
+		anchor + offset + Vector2(-far_width * 0.5, 0),
+	])
+	draw_colored_polygon(outer, Color(0.08, 0.09, 0.13, opacity * 0.24))
+	draw_colored_polygon(core, Color(0.055, 0.065, 0.09, opacity))
 
 func draw_hotel() -> void:
 	# 酒店直接嵌在迷雾都市中：左侧电梯井、右侧临街入口。

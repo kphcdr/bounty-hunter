@@ -22,6 +22,7 @@ const FOOTSTEP_SOUND := preload("res://Audio/SFX/footsteps_stone_loop_v1.ogg")
 const PORTAL_ANIMATION_FRAMES := 8
 const PORTAL_ANIMATION_COLUMNS := 4
 const PORTAL_FRAME_DURATION := 0.10
+const PORTAL_REFERENCE_CHARACTER_HEIGHT := 396.0
 
 @onready var sprite: Sprite2D = $Sprite2D
 
@@ -34,6 +35,8 @@ var current_ladder := Rect2()
 var walkable_steps: Array[Rect2] = []
 
 func _ready() -> void:
+	# 让角色向斜坡低端行走时贴住坡面，不会因为逐帧水平移动而短暂腾空。
+	floor_snap_length = 14.0
 	footstep_audio = AudioStreamPlayer2D.new()
 	footstep_audio.stream = FOOTSTEP_SOUND
 	footstep_audio.volume_db = -9.0
@@ -47,6 +50,10 @@ func _physics_process(delta: float) -> void:
 	var inside_ladder := nearby_ladder.size != Vector2.ZERO
 	match state:
 		State.GROUND:
+			if Input.is_action_just_pressed("move_down") and is_on_floor() and is_standing_on_drop_through_ramp():
+				# S 与梯子的下行键一致；把脚送过单向斜面后即可主动落下。
+				global_position.y += 22.0
+				velocity.y = 90.0
 			assist_walkable_step(horizontal, delta)
 			velocity.x = horizontal * WALK_SPEED
 			if inside_ladder and not is_zero_approx(vertical):
@@ -84,6 +91,15 @@ func _physics_process(delta: float) -> void:
 	if global_position.y > 820.0:
 		global_position = Vector2(640, 570)
 		velocity = Vector2.ZERO
+
+func is_standing_on_drop_through_ramp() -> bool:
+	# move_and_slide 会保留上一物理帧的接触信息，足以在按下 S 的这一帧识别脚下斜坡。
+	for collision_index in get_slide_collision_count():
+		var collision := get_slide_collision(collision_index)
+		var collider := collision.get_collider()
+		if collider is Node and collider.is_in_group("drop_through_ramp") and collision.get_normal().y < -0.45:
+			return true
+	return false
 
 func set_floor_height(floor_y: float) -> void:
 	state = State.GROUND
@@ -217,6 +233,8 @@ func show_portal_frame(texture: Texture2D, frame_index: int) -> void:
 		frame_size,
 	)
 	sprite.position = Vector2(0, -31)
-	var portal_scale := 62.0 / frame_size.y
+	# 帧格本身高 512px，但完整站立角色只占约 396px。按真实角色轮廓缩放，
+	# 让进入传送门前后的身高都保持 62px，不再在切换动画时突然缩小。
+	var portal_scale := 62.0 / PORTAL_REFERENCE_CHARACTER_HEIGHT
 	sprite.scale = Vector2(portal_scale, portal_scale)
 	sprite.flip_h = false
