@@ -4,6 +4,7 @@ signal room_purchase_requested(room_number: int, price: int)
 
 const DAGGER := preload("res://assets/weapons/dagger-diagonal-2slot.png")
 const BREAD := preload("res://assets/items/bread-2x1.png")
+const GUN := preload("res://assets/weapons/semiautomatic-pistol-v2-metal-grip.png")
 const CARD := preload("res://assets/items/room-card.png")
 const GIANT_BURGER := preload("res://assets/items/super-invincible-giant-burger-v2.png")
 const HALF_GIANT_BURGER := preload("res://assets/items/super-invincible-giant-burger-half-eaten.png")
@@ -104,13 +105,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			selected_item = dragged_item
 			if not dragged_item.is_empty():
 				var item: Dictionary = GameState.items.filter(func(entry): return entry.id == dragged_item).front()
+				if event.double_click and item.kind in [&"bread", &"giant_burger"]:
+					# 食用与拖拽分开；满饱时不会假装吃掉、开始拖动或播放食用音效。
+					dragged_item = &""
+					inventory_audio.stop()
+					if GameState.consume_food(item.id):
+						eat_audio.play()
+					queue_redraw()
+					get_viewport().set_input_as_handled()
+					return
 				dragged_grab_cell = cell - item.origin
 				drag_mouse_position = event.position
 				select_audio.play()
-				inventory_audio.play()
-			if event.double_click and not dragged_item.is_empty():
-				if GameState.consume_food(dragged_item):
-					eat_audio.play()
 		else:
 			if not dragged_item.is_empty() and cell.x >= 0:
 				if not GameState.move_item(dragged_item, cell - dragged_grab_cell):
@@ -122,6 +128,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		queue_redraw()
 	if inventory_open and event is InputEventMouseMotion and not dragged_item.is_empty():
 		drag_mouse_position = event.position
+		if not inventory_audio.playing:
+			inventory_audio.play()
 		queue_redraw()
 	if trade_open and event is InputEventMouseMotion:
 		var next_hovered := trade_room_at(event.position)
@@ -279,6 +287,9 @@ func draw_inventory() -> void:
 		match item.kind:
 			&"dagger": draw_rotating_item(DAGGER, item_pos, Vector2(140, 70), bounds, angle)
 			&"bread": draw_rotating_item(BREAD, item_pos, Vector2(140, 68), bounds, angle)
+			&"gun":
+				var gun_size := GUN.get_size() * minf(140.0 / GUN.get_width(), 68.0 / GUN.get_height())
+				draw_rotating_item(GUN, item_pos, gun_size, bounds, angle)
 			&"card": draw_rotating_item(CARD, item_pos, Vector2(62, 34), bounds, angle)
 			&"giant_burger":
 				var burger_texture: Texture2D = HALF_GIANT_BURGER if int(item.get("servings", 2)) == 1 else GIANT_BURGER
@@ -308,6 +319,7 @@ func draw_inventory() -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(739, 451), "%d S币" % GameState.currency, HORIZONTAL_ALIGNMENT_LEFT, 90, 17, Color("#efd188"))
 	draw_texture_rect(AMMO_BOX, Rect2(921, 424, 38, 38), false)
 	draw_string(ThemeDB.fallback_font, Vector2(966, 451), "×%d" % GameState.ammo, HORIZONTAL_ALIGNMENT_LEFT, 55, 17, Color("#efd188"))
+	draw_string(ThemeDB.fallback_font, Vector2(921, 483), "剩余 %d 发" % GameState.remaining_ammo_shots(), HORIZONTAL_ALIGNMENT_LEFT, 140, 14, Color("#d8c6a4"))
 
 	# 独立详情卡位于储物区和状态区下方，选择物品后同时显示图像与简短说明。
 	var detail_panel := Rect2(185, 515, 915, 108)
@@ -362,20 +374,16 @@ func selected_inventory_entry() -> Dictionary:
 	return {}
 
 func inventory_item_description(item: Dictionary) -> String:
-	match item.kind:
-		&"dagger": return "轻便的近身短刃，适合在危险时防身。\n占用斜向两格，可以用方向键旋转。"
-		&"bread": return "朴素但管饱的面包。\n双击食用，恢复 2 点饥饿值。"
-		&"card": return "迷雾酒店的房间钥匙卡。\n持有后可以进入对应编号的房间。"
-		&"giant_burger":
-			if int(item.get("servings", 2)) == 1:
-				return "已经吃掉一半的超级无敌大汉堡。\n再次双击即可吃完，再恢复 4 点饥饿值。"
-			return "分量惊人的超级无敌大汉堡。\n可以食用两次，每次恢复 4 点饥饿值。"
-		_: return "一件放在背包里的物品。\n可以拖动它重新整理储物空间。"
+	# 背包与后续售货页面统一读取同一份物品简介。
+	return GameState.item_description(item)
 
 func draw_inventory_item_preview(item: Dictionary, target: Rect2) -> void:
 	match item.kind:
 		&"dagger": draw_texture_rect(DAGGER, Rect2(target.position + Vector2(4, 23), Vector2(78, 39)), false)
 		&"bread": draw_texture_rect(BREAD, Rect2(target.position + Vector2(4, 23), Vector2(78, 39)), false)
+		&"gun":
+			var gun_size := GUN.get_size() * minf((target.size.x - 8.0) / GUN.get_width(), (target.size.y - 8.0) / GUN.get_height())
+			draw_texture_rect(GUN, Rect2(target.get_center() - gun_size * 0.5, gun_size), false)
 		&"card": draw_texture_rect(CARD, Rect2(target.position + Vector2(7, 25), Vector2(72, 36)), false)
 		&"giant_burger":
 			var burger_texture: Texture2D = HALF_GIANT_BURGER if int(item.get("servings", 2)) == 1 else GIANT_BURGER

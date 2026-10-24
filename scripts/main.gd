@@ -17,8 +17,10 @@ const MANAGER := preload("res://assets/inn/mist-city-lobby-manager-counter.png")
 const WINDOW_OPEN := preload("res://assets/inn/mist-city-window-open.png")
 const DEPARTMENT_STORE_SHELF := preload("res://assets/department_store/steel-shelf-3tier-divider-v3.png")
 const DEPARTMENT_STORE_COUNTER := preload("res://assets/department_store/department-store-sales-counter-stick-v1.png")
+const SHOP_CONTROLLER := preload("res://scripts/department_store_shop.gd")
 const STORE_DAGGER := preload("res://assets/weapons/dagger-diagonal-2slot.png")
 const STORE_AMMO := preload("res://assets/items/ammo-box-three-bullets.png")
+const STORE_GUN := preload("res://assets/weapons/semiautomatic-pistol-v2-metal-grip.png")
 const STORE_BREAD := preload("res://assets/items/bread-2x1.png")
 const STORE_GIANT_BURGER := preload("res://assets/items/super-invincible-giant-burger-v2.png")
 const ACTIVE_PORTAL_FRAMES: Array[Texture2D] = [
@@ -54,6 +56,7 @@ const DEPARTMENT_STORE_ELEVATOR_LEFT := 1425.0
 const DEPARTMENT_STORE_ELEVATOR_RIGHT := 1535.0
 const FLOOR_LEVELS: Array[float] = [630.0, 520.0, 410.0, 300.0, 190.0, 80.0, -30.0]
 const DEPARTMENT_STORE_FLOOR_LEVELS: Array[float] = [410.0, 300.0, 190.0, 80.0, -30.0, -140.0, -250.0]
+const STORE_COUNTER_RECT := Rect2(1630, 330, 120, 80)
 const DEPARTMENT_STORE_ELEVATOR_LEVELS: Array[float] = [520.0, 410.0, 300.0, 190.0, 80.0, -30.0, -140.0, -250.0]
 const WORLD_GROUND := Rect2(-640, 630, 5120, 90)
 const DEPARTMENT_STORE_ELEVATOR_BASE := Rect2(1425, 520, 110, 110)
@@ -97,14 +100,20 @@ var elevator_audio: AudioStreamPlayer
 var portal_animation_time := 0.0
 var portal_transfer_started := false
 var world_light: CanvasModulate
+var shop: CanvasLayer
+var indoor_lights: Array[PointLight2D] = []
+var indoor_light_positions: Array[Vector2] = []
 
 func _ready() -> void:
 	# 每次启动都从酒店右侧的室外地面开始，禁止沿用屋顶验收镜头的位置。
 	player.global_position = HOTEL_OUTSIDE_SPAWN
+	if GameState.consume_hotel_respawn():
+		player.global_position = GameState.HOTEL_RESPAWN_POSITION
 	world_light = CanvasModulate.new()
 	world_light.name = "DayNightTint"
 	add_child(world_light)
 	world_light.color = GameState.world_light_color()
+	build_indoor_roof_lights()
 	music_restart_timer.wait_time = CITY_MUSIC_RESTART_DELAY
 	city_music.finished.connect(_on_city_music_finished)
 	music_restart_timer.timeout.connect(_restart_city_music)
@@ -114,6 +123,12 @@ func _ready() -> void:
 	build_room_doors()
 	player.set_walkable_steps(DEPARTMENT_STORE_STEPS)
 	ui.room_purchase_requested.connect(_on_room_purchase_requested)
+	shop = SHOP_CONTROLLER.new()
+	shop.name = "DepartmentStoreShop"
+	shop.player = player
+	shop.game_ui = ui
+	shop.counter_rect = STORE_COUNTER_RECT
+	add_child(shop)
 	queue_redraw()
 	if GameState.consume_portal_arrival():
 		play_portal_arrival.call_deferred()
@@ -126,6 +141,47 @@ func capture_city_validation_frame() -> void:
 	var output_path := OS.get_environment("BOUNTY_CITY_SCREENSHOT")
 	get_viewport().get_texture().get_image().save_png(output_path)
 	get_tree().quit()
+
+func build_indoor_roof_lights() -> void:
+	indoor_light_positions.clear()
+	# 酒店和百货的每层左右空间都在天花板下安装一盏灯。
+	for floor_y in FLOOR_LEVELS:
+		var ceiling_y := floor_y - FLOOR_HEIGHT + 16.0
+		indoor_light_positions.append(Vector2(382.0, ceiling_y))
+		indoor_light_positions.append(Vector2(714.0, ceiling_y))
+	for floor_y in DEPARTMENT_STORE_FLOOR_LEVELS:
+		var ceiling_y := floor_y - FLOOR_HEIGHT + 16.0
+		indoor_light_positions.append(Vector2(1272.0, ceiling_y))
+		indoor_light_positions.append(Vector2(1690.0, ceiling_y))
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(1.0, 0.76, 0.38, 0.82))
+	gradient.set_color(1, Color(1.0, 0.52, 0.16, 0.0))
+	var light_texture := GradientTexture2D.new()
+	light_texture.width = 192
+	light_texture.height = 192
+	light_texture.fill = GradientTexture2D.FILL_RADIAL
+	light_texture.fill_from = Vector2(0.5, 0.5)
+	light_texture.fill_to = Vector2(1.0, 0.5)
+	light_texture.gradient = gradient
+	for light_position in indoor_light_positions:
+		var light := PointLight2D.new()
+		light.name = "RoofLight"
+		light.position = light_position
+		light.texture = light_texture
+		light.texture_scale = 1.35
+		light.color = Color("#ffd58a")
+		light.energy = 0.0
+		light.shadow_enabled = false
+		add_child(light)
+		indoor_lights.append(light)
+	update_indoor_roof_lights()
+
+func update_indoor_roof_lights() -> void:
+	# 根据环境光亮度平滑补光，黄昏开始点亮，深夜达到最大强度。
+	var darkness := 1.0 - clampf(world_light.color.get_luminance(), 0.0, 1.0)
+	var energy := smoothstep(0.16, 0.68, darkness) * 1.28
+	for light in indoor_lights:
+		light.energy = energy
 
 func _on_city_music_finished() -> void:
 	music_restart_timer.start()
@@ -213,16 +269,17 @@ func add_solid_wall(rect: Rect2) -> void:
 func _process(_delta: float) -> void:
 	portal_animation_time = fmod(portal_animation_time + _delta, PORTAL_FRAME_COUNT * PORTAL_FRAME_DURATION)
 	world_light.color = GameState.world_light_color()
+	update_indoor_roof_lights()
 	front_door_cooldown = maxf(0.0, front_door_cooldown - _delta)
 	update_hotel_front_auto_door()
 	var inside_hotel_elevator := is_player_inside_elevator()
 	var inside_department_store_elevator := is_player_inside_department_store_elevator()
-	player.set_physics_process(not ui.inventory_open and not ui.trade_open and not inside_hotel_elevator and not inside_department_store_elevator and not portal_transfer_started)
-	if inside_hotel_elevator:
+	player.set_physics_process(not ui.inventory_open and not ui.trade_open and not shop.is_open and not inside_hotel_elevator and not inside_department_store_elevator and not portal_transfer_started)
+	if inside_hotel_elevator and not shop.is_open:
 		update_elevator_controls(_delta)
-	elif inside_department_store_elevator:
+	elif inside_department_store_elevator and not shop.is_open:
 		update_department_store_elevator_controls(_delta)
-	if Input.is_action_just_pressed("interact") and not ui.inventory_open and not ui.trade_open:
+	if Input.is_action_just_pressed("interact") and not ui.inventory_open and not ui.trade_open and not shop.is_open:
 		interact()
 	# 传送门无需按键；脚下进入门洞后直接前往野区。用单次锁避免换场景前重复触发。
 	if not portal_transfer_started and GameState.can_enter_portal() and CITY_PORTAL_TRIGGER.has_point(player.global_position):
@@ -279,11 +336,16 @@ func play_portal_arrival() -> void:
 	portal_transfer_started = false
 
 func _unhandled_input(event: InputEvent) -> void:
+	if shop.is_open:
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 		var world_mouse := get_global_mouse_position()
 		var manager_rect := Rect2(700, 548, 132, 78)
 		var lobby_door_rect := Rect2(615, 535, 80, 105)
-		if manager_rect.has_point(world_mouse):
+		if STORE_COUNTER_RECT.has_point(world_mouse):
+			shop.open_shop()
+			get_viewport().set_input_as_handled()
+		elif manager_rect.has_point(world_mouse):
 			if is_player_in_interaction_range(manager_rect.get_center()):
 				ui.open_trade()
 			get_viewport().set_input_as_handled()
@@ -556,6 +618,8 @@ func draw_hotel() -> void:
 	draw_vertical_texture_strip(STONE_WALL_SECTION, Rect2(78, -112, 22, 760))
 	draw_vertical_texture_strip(STONE_WALL_SECTION, Rect2(846, -112, 22, 652))
 	draw_texture_rect(STONE_ROOF_SECTION, Rect2(78, -140, 790, 28), false)
+	# 临街剖面门上方补齐石质门楣；正面门本来就贴在墙上，不额外覆盖。
+	draw_texture_rect(STONE_WALL_SECTION, Rect2(846, 540, 22, 26), false)
 	draw_texture_rect(ELEVATOR_GATE, Rect2(105, elevator_y - 68, 78, 68), false)
 	# 临街剖面门开关时始终可见；开启时门页向墙侧收拢。
 	draw_texture_rect(SIDE_DOOR, Rect2(860 if hotel_front_open else 850, 566, 6 if hotel_front_open else SIDE_DOOR_THICKNESS, 64), false)
@@ -573,6 +637,10 @@ func draw_hotel() -> void:
 		draw_texture_rect(FRONT_DOOR, Rect2(678, 550, 10, 80), false)
 	for door in room_doors:
 		var rect: Rect2 = door.rect
+		var door_ceiling_y: float = FLOOR_LEVELS[door.floor] - FLOOR_HEIGHT
+		var lintel_height := maxf(0.0, rect.position.y - door_ceiling_y)
+		if door.side and lintel_height > 0.0:
+			draw_texture_rect(WOOD_WALL_SECTION, Rect2(rect.position.x, door_ceiling_y, rect.size.x, lintel_height), false)
 		var tag := StringName("room_%02d" % door.number)
 		var texture: Texture2D = SIDE_DOOR if door.side else ROOM_DOOR
 		var door_tint := Color.WHITE if GameState.can_open(tag) else Color(0.55, 0.55, 0.55, 1)
@@ -713,12 +781,14 @@ func draw_stone_step(step: Rect2) -> void:
 
 func draw_department_store_shelves() -> void:
 	var shelf_x_positions: Array[float] = [1130.0, 1272.0, 1568.0, 1710.0]
-	# 一层只有一个货架陈列商品：左列三层匕首、右列三层子弹；其余货架保持空。
+	# 一层左侧陈列匕首、子弹和手枪，每种商品各占一列。
 	var first_floor_y := DEPARTMENT_STORE_FLOOR_LEVELS[0] - 80.0
 	draw_stocked_department_store_shelf(Rect2(1130, first_floor_y, 120, 80), STORE_DAGGER, STORE_AMMO)
 	draw_department_store_shelf(Rect2(1272, first_floor_y, 120, 80))
+	for bottom_offset: float in [36.0, 60.0, 80.0]:
+		draw_store_shelf_item(STORE_GUN, Vector2(1302, first_floor_y + bottom_offset), true)
 	# 电梯右手边放新版柜台和柜台内售货员。
-	draw_department_store_counter(Rect2(1630, DEPARTMENT_STORE_FLOOR_LEVELS[0] - 80, 120, 80))
+	draw_department_store_counter(STORE_COUNTER_RECT)
 
 	for floor_index in range(1, DEPARTMENT_STORE_FLOOR_LEVELS.size()):
 		var shelf_y := DEPARTMENT_STORE_FLOOR_LEVELS[floor_index] - 80.0

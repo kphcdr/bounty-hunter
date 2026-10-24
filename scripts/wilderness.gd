@@ -4,11 +4,16 @@ const WORLD_WIDTH := 3840.0
 const VIEW_HEIGHT := 720.0
 const FLOOR_Y := 600.0
 const WILDERNESS_FLOOR := preload("res://assets/wilderness/pale-soil-red-grass-floor-v3.png")
+const WILDERNESS_BACKGROUND := preload("res://assets/wilderness/background/barren-field-backdrop-v1.png")
 const STONE_WALL := preload("res://assets/inn/mist-city-inn-stone-wall-section.png")
 const STONE_ROOF := preload("res://assets/inn/mist-city-inn-stone-roof-section.png")
 const SIDE_DOOR := preload("res://assets/inn/mist-city-side-section-door-v2.png")
 const WOOD_RAMP := preload("res://assets/wilderness/old-wood-ramp-v3-overlapped.png")
+const THICK_VINE := preload("res://assets/wilderness/vines/thick-white-thorn-vine-v2-transparent.png")
+const THIN_VINE := preload("res://assets/wilderness/vines/thin-pale-red-leafy-vine-v1-transparent.png")
 const WOOD_DOOR_SOUND := preload("res://Audio/SFX/wood_door_toggle_real_v1.ogg")
+const YANREN_SCENE := preload("res://scenes/yanren.tscn")
+const SLIME_SCENE := preload("res://scenes/slime.tscn")
 const MUSHROOM_SOURCES: Array[Texture2D] = [
 	preload("res://assets/wilderness/blood-eye-mushroom-juvenile-pair-v2.png"),
 	preload("res://assets/wilderness/blood-eye-mushroom-adult-eye-pair-v4.png"),
@@ -47,6 +52,7 @@ const RAMP_VISUAL_THICKNESS := 22.0
 const MAX_GROUND_RAMPS := 3
 const MAX_PLATFORM_RAMPS := 2
 const MAX_LEVEL_THREE_RAMPS := 2
+const MAX_TERRAIN_VINES := 7
 
 @onready var player: CharacterBody2D = $Player
 @onready var ui: Control = $Interface/GameUI
@@ -57,12 +63,15 @@ var mushroom_textures: Array[Texture2D] = []
 var mushroom_groups: Array[Dictionary] = []
 var terrain_platforms: Array[Rect2] = []
 var terrain_ramps: Array[Dictionary] = []
+var terrain_vines: Array[Dictionary] = []
 var stone_rooms: Array[Rect2] = []
 var stone_room_doors: Array[Dictionary] = []
 var portal_animation_time := 0.0
 var portal_transfer_started := false
 var world_light: CanvasModulate
 var door_audio: AudioStreamPlayer
+var yanren_idle_texture: Texture2D
+var spawned_monsters: Dictionary = {}
 
 func _ready() -> void:
 	player.global_position = Vector2(235, FLOOR_Y - 2.0)
@@ -77,6 +86,7 @@ func _ready() -> void:
 	music_restart_timer.timeout.connect(_restart_wilderness_music)
 	build_random_terrain_layout()
 	build_terrain_ramps()
+	build_terrain_vines()
 	build_stone_room_doors()
 	build_ground_collision()
 	door_audio = AudioStreamPlayer.new()
@@ -85,6 +95,7 @@ func _ready() -> void:
 	add_child(door_audio)
 	prepare_mushroom_textures()
 	build_mushroom_groups()
+	build_yanren()
 	queue_redraw()
 	if GameState.consume_portal_arrival():
 		play_portal_arrival.call_deferred()
@@ -245,6 +256,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func add_one_way_platform(platform: Rect2) -> void:
 	var body := StaticBody2D.new()
+	body.add_to_group("vine_pass_through_platform")
 	body.position = Vector2(platform.get_center().x, platform.position.y + 4.0)
 	var collision := CollisionShape2D.new()
 	var shape := RectangleShape2D.new()
@@ -276,10 +288,7 @@ func add_walkable_ramp(start: Vector2, end: Vector2) -> void:
 
 func build_random_terrain_layout() -> void:
 	# 石屋位置固定为地图锚点；平台保持多种尺寸，但彼此留出清楚的跳跃空间。
-	stone_rooms = [
-		Rect2(1370, 390, 330, 210),
-		Rect2(2820, 430, 390, 170),
-	]
+	stone_rooms.assign(GameState.WILDERNESS_STONE_ROOMS)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 0x71A1D5
 	var height_levels: Array[float] = [505.0, 425.0, 345.0, 265.0]
@@ -400,15 +409,126 @@ func ramp_path_is_clear(start: Vector2, end: Vector2, allowed_a: Rect2, allowed_
 			return false
 	return true
 
+func build_terrain_vines() -> void:
+	terrain_vines.clear()
+	var elevated_platforms: Array[Rect2] = []
+	elevated_platforms.append_array(platforms_at_height(LEVEL_TWO_Y))
+	elevated_platforms.append_array(platforms_at_height(LEVEL_THREE_Y))
+	var vine_index := 0
+	for platform in elevated_platforms:
+		if terrain_vines.size() >= MAX_TERRAIN_VINES:
+			break
+		if platform.size.x < 135.0:
+			continue
+		# 每个平台只放一种形态，依次保证细藤下垂、粗藤下垂、粗藤上爬都会出现。
+		var pattern := vine_index % 3
+		var kind := &"thin" if pattern == 0 else &"thick"
+		var grows_up := pattern == 2
+		var vine_width := 66.0 if kind == &"thin" else 76.0
+		var desired_height := 190.0 if kind == &"thin" else 198.0
+		var anchors: Array = [0.02, 0.98] if kind == &"thin" else [0.98, 0.02]
+		var vine_rect := find_vine_rect(platform, vine_width, desired_height, grows_up, anchors)
+		if vine_rect.size != Vector2.ZERO:
+			terrain_vines.append({
+				"kind": kind,
+				"direction": &"up" if grows_up else &"down",
+				"rect": vine_rect,
+				"host_platform": platform,
+			})
+		vine_index += 1
+	register_climbable_vines()
+
+func register_climbable_vines() -> void:
+	var climbables: Array[Dictionary] = []
+	for vine in terrain_vines:
+		var rect: Rect2 = vine.rect
+		var platform: Rect2 = vine.host_platform
+		var grows_up: bool = vine.direction == &"up"
+		var trunk_width := 18.0 if vine.kind == &"thin" else 26.0
+		climbables.append({
+			"grab_rect": Rect2(rect.get_center().x - trunk_width * 0.5, rect.position.y, trunk_width, rect.size.y),
+			"direction": vine.direction,
+			"speed": BountyHunterPlayer.THIN_VINE_CLIMB_SPEED if vine.kind == &"thin" else BountyHunterPlayer.THICK_VINE_CLIMB_SPEED,
+			# 角色原点在脚底，向自由端攀爬时以身体中心握住藤梢。
+			"top_y": rect.position.y + 27.0 if grows_up else platform.position.y,
+			"bottom_y": platform.position.y if grows_up else rect.end.y + 27.0,
+		})
+	player.set_climbable_vines(climbables)
+
+func find_vine_rect(platform: Rect2, width: float, height: float, grows_up: bool, anchor_ratios: Array) -> Rect2:
+	for ratio_value in anchor_ratios:
+		var anchor_x := lerpf(platform.position.x, platform.end.x, float(ratio_value))
+		# 根部固定在平台底面。上爬粗藤沿平台外侧向上，其余藤蔓从底面完整垂下。
+		var top_y := platform.end.y - height if grows_up else platform.end.y - 3.0
+		var candidate := Rect2(Vector2(anchor_x - width * 0.5, top_y), Vector2(width, height))
+		if vine_rect_is_clear(candidate, platform, grows_up):
+			return candidate
+	return Rect2()
+
+func vine_rect_is_clear(vine_rect: Rect2, host_platform: Rect2, grows_up: bool) -> bool:
+	for room in stone_rooms:
+		if vine_rect.intersects(room.grow(12.0)):
+			return false
+	for platform in terrain_platforms:
+		if platform == host_platform:
+			continue
+		# 下垂藤蔓绘制在平台之后，因此更低的平台不会遮挡它，也无需取消种植。
+		if not grows_up and platform.position.y > host_platform.position.y:
+			continue
+		if vine_rect.intersects(platform.grow(8.0)):
+			return false
+	for ramp in terrain_ramps:
+		var start: Vector2 = ramp.start
+		var end: Vector2 = ramp.end
+		var ramp_bounds := Rect2(start.min(end), (end - start).abs()).grow(RAMP_VISUAL_THICKNESS + 8.0)
+		if vine_rect.intersects(ramp_bounds):
+			return false
+	for existing_vine in terrain_vines:
+		var existing_rect: Rect2 = existing_vine.rect
+		if vine_rect.grow(12.0).intersects(existing_rect):
+			return false
+	return true
+
 func prepare_mushroom_textures() -> void:
 	for source in MUSHROOM_SOURCES:
 		mushroom_textures.append(remove_connected_light_background(source))
 
-func remove_connected_light_background(source: Texture2D) -> ImageTexture:
+func build_yanren() -> void:
+	GameState.wilderness_monster_spawned.connect(spawn_monster)
+	for record: Dictionary in GameState.wilderness_monsters.values():
+		spawn_monster(record)
+
+func spawn_yanren(record: Dictionary) -> void:
+	spawn_monster(record)
+
+func spawn_monster(record: Dictionary) -> void:
+	var monster_id: int = record.id
+	var definition := GameState.monster_definition(StringName(record.kind))
+	if definition.is_empty() or int(record.get("health", definition.max_health)) <= 0 or spawned_monsters.has(monster_id):
+		return
+	var scene: PackedScene = SLIME_SCENE if record.kind == &"slime" else YANREN_SCENE
+	var monster := scene.instantiate() as Yanren
+	monster.position = record.position
+	monster.persistent_id = monster_id
+	monster.target_path = NodePath("../Player")
+	monster.max_health = int(definition.max_health)
+	monster.attack_kind = definition.attack_kind
+	if record.kind == &"yanren":
+		# 使用已有的边缘洪泛处理，只去掉赝人素材外的浅色底。
+		if yanren_idle_texture == null:
+			yanren_idle_texture = remove_connected_light_background(Yanren.IDLE_TEXTURE, Vector2i(128, 192))
+		var sprite := monster.get_node("Sprite") as AnimatedSprite2D
+		var frames := sprite.sprite_frames.duplicate() as SpriteFrames
+		frames.set_frame(&"idle", 0, yanren_idle_texture)
+		sprite.sprite_frames = frames
+	spawned_monsters[monster_id] = monster
+	add_child(monster)
+
+func remove_connected_light_background(source: Texture2D, image_size := Vector2i(256, 256)) -> ImageTexture:
 	# 建模图的浅色棋盘底只与画布边缘相连；从边缘洪泛清除，
 	# 黑色闭合轮廓内部的白色菌盖会完整保留。
 	var image := source.get_image()
-	image.resize(256, 256, Image.INTERPOLATE_LANCZOS)
+	image.resize(image_size.x, image_size.y, Image.INTERPOLATE_LANCZOS)
 	image.convert(Image.FORMAT_RGBA8)
 	var width := image.get_width()
 	var height := image.get_height()
@@ -508,11 +628,13 @@ func build_mushroom_groups() -> void:
 			if group_index >= placements.size():
 				break
 			var type_index := type_order[offset]
-			var size := Vector2(122, 122) if type_index == 0 else Vector2(176, 176)
+			# 双蘑菇素材横向收紧，让同组两只靠近；高度保持不变，避免菌盖变矮。
+			var size := Vector2(108, 122) if type_index == 0 else Vector2(148, 176)
 			var placement: Dictionary = placements[group_index]
 			var surface_y: float = placement.surface_y
 			# 幼小蘑菇埋得更深；稍后绘制的平台/地表会裁掉埋入部分。
-			var embed_depth := 24.0 if type_index == 0 else 10.0
+			# 原图菌柄偏长，整体进一步压进地面；幼体比成体埋得更深。
+			var embed_depth := 52.0 if type_index == 0 else 48.0
 			var mushroom_rect := Rect2(
 				Vector2(float(placement.x) - size.x * 0.5, surface_y - size.y + embed_depth),
 				size,
@@ -542,6 +664,10 @@ func mushroom_rect_is_clear(mushroom_rect: Rect2, host_platform: Rect2) -> bool:
 		var ramp_bounds := Rect2(start.min(end), (end - start).abs()).grow(RAMP_VISUAL_THICKNESS)
 		if visible_rect.intersects(ramp_bounds):
 			return false
+	for vine in terrain_vines:
+		var vine_rect: Rect2 = vine.rect
+		if visible_rect.intersects(vine_rect.grow(10.0)):
+			return false
 	return true
 
 func _draw() -> void:
@@ -555,6 +681,8 @@ func _draw() -> void:
 	draw_wilderness_floor()
 	for platform in terrain_platforms:
 		draw_terrain_platform(platform)
+	for vine in terrain_vines:
+		draw_terrain_vine(vine)
 	for ramp in terrain_ramps:
 		draw_terrain_ramp(ramp.start, ramp.end)
 	draw_portal()
@@ -579,6 +707,11 @@ func draw_terrain_ramp(start: Vector2, end: Vector2) -> void:
 	)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
+func draw_terrain_vine(vine: Dictionary) -> void:
+	var texture: Texture2D = THIN_VINE if vine.kind == &"thin" else THICK_VINE
+	var rect: Rect2 = vine.rect
+	draw_texture_rect(texture, rect, false)
+
 func draw_stone_rooms() -> void:
 	for room_index in stone_rooms.size():
 		var room := stone_rooms[room_index]
@@ -598,6 +731,7 @@ func draw_room_exterior(room: Rect2, door_rect: Rect2, door_on_right: bool, door
 	draw_rect(room, Color("#202326"))
 	draw_tiled_stone_wall(room, Color(0.76, 0.78, 0.80, 1.0))
 	draw_rect(door_rect, Color("#17191c"))
+	draw_stone_door_lintel(room, door_rect)
 	draw_side_door(door_rect, door_on_right, door_is_open)
 	draw_texture_rect(STONE_ROOF, Rect2(room.position.x - 8.0, room.position.y - 18.0, room.size.x + 16.0, 34.0), false)
 
@@ -610,8 +744,20 @@ func draw_room_cutaway(room: Rect2, door_rect: Rect2, door_on_right: bool, door_
 	draw_tiled_stone_wall(Rect2(room.position, Vector2(side_width, room.size.y)), Color(0.80, 0.81, 0.82, 1.0))
 	draw_tiled_stone_wall(Rect2(Vector2(room.end.x - side_width, room.position.y), Vector2(side_width, room.size.y)), Color(0.80, 0.81, 0.82, 1.0))
 	draw_rect(door_rect, Color("#17191c"))
+	draw_stone_door_lintel(room, door_rect)
 	draw_side_door(door_rect, door_on_right, door_is_open)
 	draw_texture_rect(STONE_ROOF, Rect2(room.position.x - 8.0, room.position.y - 18.0, room.size.x + 16.0, 34.0), false)
+
+func draw_stone_door_lintel(room: Rect2, door_rect: Rect2) -> void:
+	var lintel_height := maxf(0.0, door_rect.position.y - room.position.y)
+	if lintel_height <= 0.0:
+		return
+	draw_texture_rect(
+		STONE_WALL,
+		Rect2(door_rect.position.x, room.position.y, door_rect.size.x, lintel_height),
+		false,
+		Color(0.80, 0.81, 0.82, 1.0),
+	)
 
 func draw_side_door(door_rect: Rect2, door_on_right: bool, door_is_open: bool) -> void:
 	# 左侧门水平镜像；右侧门使用相反朝向。
@@ -638,18 +784,9 @@ func draw_tiled_stone_wall(rect: Rect2, tint: Color) -> void:
 func draw_wilderness_background() -> void:
 	var visible_origin := get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO
 	var view_rect := Rect2(visible_origin, Vector2(1280, VIEW_HEIGHT))
-	draw_rect(view_rect, Color("#7b6160"))
+	# 整张手绘远景固定在屏幕，现有天体与前景仍由游戏独立绘制。
+	draw_texture_rect(WILDERNESS_BACKGROUND, view_rect, false)
 	draw_celestial_cycle(visible_origin)
-	# 远处低矮荒丘只作为野区轮廓，不复用迷雾都市楼房。
-	var ridge := PackedVector2Array([
-		Vector2(visible_origin.x, 455), Vector2(visible_origin.x + 170, 390),
-		Vector2(visible_origin.x + 360, 440), Vector2(visible_origin.x + 560, 345),
-		Vector2(visible_origin.x + 790, 430), Vector2(visible_origin.x + 1010, 365),
-		Vector2(visible_origin.x + 1280, 430), Vector2(visible_origin.x + 1280, FLOOR_Y),
-		Vector2(visible_origin.x, FLOOR_Y),
-	])
-	draw_colored_polygon(ridge, Color("#493f45"))
-	draw_rect(Rect2(visible_origin.x, 500, 1280, 100), Color("#5c494a"))
 
 func draw_celestial_cycle(visible_origin: Vector2) -> void:
 	var fraction := GameState.day_fraction()

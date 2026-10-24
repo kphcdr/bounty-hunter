@@ -1,0 +1,33 @@
+{
+  "version": 3,
+  "base": "combatant-status-row-v3.png",
+  "canvas": {
+    "width": 872,
+    "height": 150
+  },
+  "health_content": {
+    "x": 35,
+    "y": 37,
+    "width": 662,
+    "height": 79
+  },
+  "weapon_content": {
+    "x": 740,
+    "y": 36,
+    "width": 98,
+    "height": 80
+  },
+  "player_max_health": 10,
+  "label_format": "current/max",
+  "fill": "health-fill-v1.png",
+  "fill_behavior": "按 health/max_health 从右边裁掉，保留连续条；掉一点扣除完整宽度的 1/max_health，不绘制分格线",
+  "formation_capacity": [
+    4,
+    3,
+    4
+  ],
+  "maximum_team_size": 10,
+  "default_visible_members": 3,
+  "player_pinned": true,
+  "scene": "res://scenes/battle_page.tscn"
+}

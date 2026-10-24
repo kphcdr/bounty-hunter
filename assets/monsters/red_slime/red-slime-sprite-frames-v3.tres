@@ -1,0 +1,68 @@
+[gd_resource type="SpriteFrames" load_steps=10 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/monsters/red_slime/red-slime-move-v3.png" id="1_sheet"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_move_0"]
+atlas = ExtResource("1_sheet")
+region = Rect2(14, 92, 410, 299)
+margin = Rect2(14.0, 0, 28, 0)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_move_1"]
+atlas = ExtResource("1_sheet")
+region = Rect2(459, 146, 420, 245)
+margin = Rect2(9.0, 54, 18, 54)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_move_2"]
+atlas = ExtResource("1_sheet")
+region = Rect2(900, 203, 438, 188)
+margin = Rect2(0.0, 111, 0, 111)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_move_3"]
+atlas = ExtResource("1_sheet")
+region = Rect2(1357, 237, 408, 153)
+margin = Rect2(15.0, 146, 30, 146)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_move_4"]
+atlas = ExtResource("1_sheet")
+region = Rect2(31, 577, 404, 248)
+margin = Rect2(17.0, 51, 34, 51)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_move_5"]
+atlas = ExtResource("1_sheet")
+region = Rect2(459, 540, 409, 284)
+margin = Rect2(14.5, 15, 29, 15)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_move_6"]
+atlas = ExtResource("1_sheet")
+region = Rect2(901, 562, 419, 265)
+margin = Rect2(9.5, 34, 19, 34)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_move_7"]
+atlas = ExtResource("1_sheet")
+region = Rect2(1351, 536, 400, 292)
+margin = Rect2(19.0, 7, 38, 7)
+
+[resource]
+animations = [{
+"frames": [{"duration": 1.0, "texture": SubResource("AtlasTexture_move_0")}],
+"loop": true,
+"name": &"idle",
+"speed": 1.0
+}, {
+"frames": [
+{"duration": 1.0, "texture": SubResource("AtlasTexture_move_0")},
+{"duration": 1.0, "texture": SubResource("AtlasTexture_move_1")},
+{"duration": 1.0, "texture": SubResource("AtlasTexture_move_2")},
+{"duration": 1.0, "texture": SubResource("AtlasTexture_move_3")},
+{"duration": 1.0, "texture": SubResource("AtlasTexture_move_4")},
+{"duration": 1.0, "texture": SubResource("AtlasTexture_move_5")},
+{"duration": 1.0, "texture": SubResource("AtlasTexture_move_6")},
+{"duration": 1.0, "texture": SubResource("AtlasTexture_move_7")}
+],
+"loop": true,
+"name": &"move",
+"speed": 6.0
+}]
+metadata/normal_display_height = 64.0
+metadata/reference_body_height = 291.0
+metadata/ground_padding = 4.0

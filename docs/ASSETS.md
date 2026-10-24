@@ -1,5 +1,7 @@
 # 资源管理规范
 
+新素材在生成、重绘或接入前，必须先阅读 [`ART_STYLE_HANDOFF.md`](ART_STYLE_HANDOFF.md)。该文件定义当前统一画风、二维视角、不同资产的细节等级、已否决方向与交付验收标准。
+
 ## 目录职责
 
 | 目录 | 内容 | 是否用于运行时 |
@@ -12,6 +14,8 @@
 | `assets/weapons/` | 武器图片 | 使用 |
 | `assets/currency/` | S币图片 | 使用 |
 | `assets/ui/` | HUD 和背包界面 | 使用 |
+| `assets/ui/department_store/` | 百货售货空白底板、通用商品框与独立页面预览 | 框架可运行，尚未接入售货交互 |
+| `assets/ui/battle/` | v3 连续血条连接空武器框、专用野区背景、多人站位与实机预览 | 独立战斗场景使用，尚未接入野区遭遇 |
 | `Audio/Sources/` | 原始音源 | 不直接使用 |
 | `Audio/SFX/` | 游戏音效及加工结果 | 使用 |
 | `Audio/Mixes/` | 循环环境音乐/混音 | 使用 |
