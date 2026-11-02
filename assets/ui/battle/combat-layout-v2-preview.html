@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>赏金猎人 · 战斗状态模块预览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:"PingFang SC","Microsoft YaHei",sans-serif;color:#f2e6cd;background:#34414b}button{font:inherit;cursor:pointer}
+.stage{width:1280px;height:720px;position:relative;margin:auto;overflow:hidden;background:linear-gradient(#26334277,#263342bb),url("../../environment/mist-city-dense-background-v3.png") center/cover}
+header{position:absolute;left:48px;right:48px;top:34px;display:flex;align-items:center;justify-content:space-between}h1{font-size:28px;letter-spacing:6px;margin:0}header p{margin:0;color:#dfd8ca;font-size:14px}
+.teams{position:absolute;top:120px;left:48px;right:48px;display:flex;justify-content:space-between}.team{width:478px;padding:18px 22px;background:#29333cd9;border:2px solid #182331;border-radius:12px;box-shadow:0 4px 0 #17212c50}
+.team h2{font-size:20px;margin:0 0 17px;display:flex;align-items:center;justify-content:space-between}.team h2 span{font-weight:400;font-size:13px;color:#c0c2bb}
+.team[data-team=ally] h2{color:#a6d2e2}.team[data-team=enemy] h2{color:#e2a899}
+.roster{max-height:356px;overflow-y:auto;scrollbar-color:#9c8258 #27303a;scrollbar-width:thin}.member{padding-bottom:17px}.member:last-child{padding-bottom:0}.caption{display:flex;justify-content:space-between;width:425px;padding:0 4px 7px;font-size:14px}.hp-text{font-variant-numeric:tabular-nums;color:#dbd1be}
+.module{width:425px;height:56px;position:relative}.base{position:absolute;inset:0;width:100%;height:100%}.health-cell{position:absolute;border-radius:2px;overflow:hidden}.health-cell img{width:100%;height:100%;display:block}.weapon{position:absolute;left:375px;top:15px;width:34px;height:27px;object-fit:contain}
+.divider{position:absolute;left:608px;top:218px;width:64px;text-align:center;font-size:20px;font-weight:600;letter-spacing:2px;color:#f0e3c7;text-shadow:0 2px #182331}
+.footnote{position:absolute;left:52px;bottom:114px;font-size:14px;line-height:1.7;color:#e0dbcf;margin:0}
+.controls{position:absolute;left:48px;right:48px;bottom:34px;background:#23303bd9;border:1px solid #64707888;padding:14px 18px;border-radius:8px;display:flex;align-items:center;gap:12px}.controls span{font-size:13px;color:#d0d2ce}.controls button{background:#dfc59b;border:2px solid #182331;border-radius:5px;padding:7px 12px;color:#26313d;font-size:13px}.controls button.active{background:#b79157}
+</style>
+<main class="stage">
+<header><h1>战斗</h1><p>赏金猎人</p></header>
+<div class="teams"><section class="team" data-team="ally"><h2>我方 <span></span></h2><div class="roster"></div></section><section class="team" data-team="enemy"><h2>敌方 <span></span></h2><div class="roster"></div></section></div>
+<div class="divider">VS</div>
+<p class="footnote">每名成员独立显示血量与装备。<br>玩家满血为十格；没有装备时武器槽保持空白。</p>
+<div class="controls"><span>人数预览</span><button data-count="1">1 对 1</button><button data-count="3" class="active">3 对 3</button><button data-count="8">8 对 8</button><span style="margin-left:auto">血量状态</span><button id="damage">玩家减一格</button><button id="recover">玩家满血</button></div>
+</main>
+<script>
+const cellX=[12,47.1,82.2,117.30000000000001,152.4,187.5,222.60000000000002,257.70000000000005,292.8,327.90000000000003];
+let count=3, playerHP=10;
+function render(){
+for(const team of ["ally","enemy"]){
+const panel=document.querySelector('[data-team="'+team+'"]');panel.querySelector("h2 span").textContent=count+" 名成员";
+const roster=panel.querySelector(".roster");roster.replaceChildren();
+for(let i=0;i<count;i++){
+const hp=team==="ally"&&i===0?playerHP:[8,5,10,7,3,9,6,4][(i+(team==="enemy"?1:0))%8];
+const equipped=i%3!==1;
+const el=document.createElement("article");el.className="member";el.dataset.hp=hp;el.dataset.equipped=String(equipped);
+const name=team==="ally"?(i===0?"玩家":"队友 "+String(i+1).padStart(2,"0")):"敌人 "+String(i+1).padStart(2,"0");
+el.innerHTML='<div class="caption"><span>'+name+'</span><span class="hp-text">'+hp+' / 10</span></div><div class="module"><img class="base" src="combatant-status-row-v2.png" alt="十格血量与空武器槽"></div>';
+const module=el.querySelector(".module");
+for(let c=0;c<hp;c++){const fill=document.createElement("div");fill.className="health-cell";fill.style.cssText="left:"+cellX[c]+"px;top:15px;width:24px;height:25px";fill.innerHTML='<img src="health-fill-v1.png" alt="">';module.append(fill);}
+if(equipped){const icon=document.createElement("img");icon.className="weapon";icon.src="../../weapons/dagger-diagonal-2slot.png";icon.alt="匕首";module.append(icon);}
+roster.append(el);
+}
+}
+}
+document.querySelectorAll("[data-count]").forEach(b=>b.onclick=()=>{count=Number(b.dataset.count);document.querySelectorAll("[data-count]").forEach(x=>x.classList.toggle("active",x===b));render();});
+document.querySelector("#damage").onclick=()=>{playerHP=Math.max(0,playerHP-1);render();};
+document.querySelector("#recover").onclick=()=>{playerHP=10;render();};render();
+</script>
+</html>

@@ -1,0 +1,9 @@
+# 岩峰素材提示词
+
+工具：内置 imagegen。参考：`assets/weapons/earthquake-staff-v2-black-cracks.png`。
+
+```text
+Use case: stylized-concept. Asset: one modular EARTHQUAKE ROCK ERUPTION visual-effect sprite for Bounty Hunter 2D side-scrolling game, to be spawned repeatedly in a traveling wave from staff tip through all enemies. Reference image is STYLE AND MATERIAL reference ONLY: match the gray rock crown with near-black cracks of the provided earthquake staff. Do not include the staff.
+Subject: a small tight cluster of THREE jagged upward-thrusting angular mountain peaks of rock, central peak tallest, slightly unequal smaller peaks on either side, all sharing a narrow broken earth base. Main central summit is pointed like a miniature mountain, not crystals. Compact, bold, readable silhouette. The peaks should look like gray bedrock being violently pushed out of the ground by tectonic force. A few BLACK zigzag fissures and displaced horizontal geological strata on the rock faces tie them to the staff. 2 or 3 small gray angular debris chips immediately at the base, no broad dust cloud. Broad flat baseline at bottom to anchor it to ground; tips upward. Orthographic side elevation suitable for platformer terrain, no top-down or 3/4 camera. Entire sprite centered and complete with small margins. Roughly square canvas with cluster width 1.3 times cluster height.
+Style: match provided game's thick near-black ink contours, simple mature hand-drawn flat acrylic-marker fills and 2-3 flat gray facets. Main colors mid slate-gray and pale stone gray, black cracks, tiny desaturated warm gray earth fragments. No yellow/gold, glowing fissures, magic aura, smooth gradients, 3D render, photoreal rock, intricate texture, mountains landscape, scenery, characters, floor strip, weapon, text, watermark or border. True transparent background. ONE cluster only, not a sprite sheet and not multiple separate clusters.
+```

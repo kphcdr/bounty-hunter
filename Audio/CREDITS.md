@@ -69,3 +69,32 @@ Suggested in-game credit: `RPG_Town_Ambience_1 — Hitctrl (CC BY 3.0)`
 - Coins: `Purchasing Sound Effect` by Spring Spring — CC0
   - Source: https://opengameart.org/content/purchasing-sound-effect
 - Derived game asset: filtered and peak-controlled coin jingling used only after a purchase succeeds.
+
+## Combat sound-effect candidates
+
+- Pistol shot: `22 magnum pistol shot` by michorvath — CC0
+  - Source: https://freesound.org/people/michorvath/sounds/427594/
+- Monster claw scratch: `scratch_short_dry` by perspektywa_tn — CC0
+  - Source: https://freesound.org/people/perspektywa_tn/sounds/844109/
+- Claw swipe: `Swing Woosh` by Jofae — CC0
+  - Source: https://freesound.org/people/Jofae/sounds/389590/
+- Player hurt voice: `gruntsound.wav` by snaginneb — CC0
+  - Source: https://freesound.org/people/snaginneb/sounds/90164/
+- Dodge cloth movement: `Foley_Whoosh_Clothes.wav` by Nox_Sound — CC0
+  - Source: https://freesound.org/people/Nox_Sound/sounds/495390/
+- Dagger stab source remains `Knife Stab Melon.wav` by jawbutch — CC0
+  - Source: https://freesound.org/s/344404/
+- Derived assets: the claw attack combines a fast swipe with compressed claw scratches; the other effects are trimmed, filtered, and peak-controlled one-shots.
+
+## Regular combat background music candidate
+
+- Music: `Hard Battle 2` by MintoDog — CC0
+  - Source: https://opengameart.org/content/hard-battle-2
+- Source tempo: 140 BPM; published as a loopable battle theme.
+- Derived game asset: level reduced to keep pistol, dagger, dodge, and injury feedback clearly audible over the music.
+
+## Wilderness-style combat background music candidate
+
+- Base mix: `Dangerous_Wilds_Loop_v1`, using the CC0 sources credited under Dangerous wilds ambience above.
+- Added layer: original low-frequency, irregular combat pulses generated for this project.
+- Derived game asset: preserves the wilderness ambience while adding restrained tension; mixed below combat sound effects.

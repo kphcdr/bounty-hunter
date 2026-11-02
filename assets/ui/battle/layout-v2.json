@@ -1,0 +1,83 @@
+{
+  "version": 2,
+  "canvas": {
+    "width": 850,
+    "height": 112
+  },
+  "recommended_display": {
+    "width": 425,
+    "height": 56
+  },
+  "base": "combatant-status-row-v2.png",
+  "fill": "health-fill-v1.png",
+  "health_cells": [
+    {
+      "x": 24,
+      "y": 30,
+      "width": 48,
+      "height": 50
+    },
+    {
+      "x": 94.2,
+      "y": 30,
+      "width": 48,
+      "height": 50
+    },
+    {
+      "x": 164.4,
+      "y": 30,
+      "width": 48,
+      "height": 50
+    },
+    {
+      "x": 234.60000000000002,
+      "y": 30,
+      "width": 48,
+      "height": 50
+    },
+    {
+      "x": 304.8,
+      "y": 30,
+      "width": 48,
+      "height": 50
+    },
+    {
+      "x": 375,
+      "y": 30,
+      "width": 48,
+      "height": 50
+    },
+    {
+      "x": 445.20000000000005,
+      "y": 30,
+      "width": 48,
+      "height": 50
+    },
+    {
+      "x": 515.4000000000001,
+      "y": 30,
+      "width": 48,
+      "height": 50
+    },
+    {
+      "x": 585.6,
+      "y": 30,
+      "width": 48,
+      "height": 50
+    },
+    {
+      "x": 655.8000000000001,
+      "y": 30,
+      "width": 48,
+      "height": 50
+    }
+  ],
+  "weapon_content": {
+    "x": 750,
+    "y": 30,
+    "width": 68,
+    "height": 54
+  },
+  "player_max_health": 10,
+  "team_layout": "所有成员使用同一尺寸；武器图标为空时不绘制；双方分别纵向重复状态模块，较多人时滚动"
+}

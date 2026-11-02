@@ -36,7 +36,7 @@ position = Vector2(0, 0)
 position_smoothing_enabled = true
 position_smoothing_speed = 7.0
 limit_left = 0
-limit_top = -440
+limit_top = -1600
 limit_right = 3840
 limit_bottom = 720
 

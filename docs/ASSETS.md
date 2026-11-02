@@ -1,21 +1,31 @@
 # 资源管理规范
 
+新素材在生成、重绘或接入前，必须先阅读 [`ART_STYLE_HANDOFF.md`](ART_STYLE_HANDOFF.md)。该文件定义当前统一画风、二维视角、不同资产的细节等级、已否决方向与交付验收标准。
+
 ## 目录职责
 
 | 目录 | 内容 | 是否用于运行时 |
 | --- | --- | --- |
 | `assets/environment/` | 城市背景、平台和环境概念图 | 部分使用 |
+| `assets/qingsong_town/` | 青松镇青色弯松、盆栽、丘陵民居背景与平滑石梯 | 美术已交付，尚未接入地图 |
+| `assets/light_rail/` | 独立售票区、隧道与列车及历史版本 | 仅美术，尚未接入出行；当前展示版本见目录 README |
 | `assets/inn/` | 酒店内部、门、窗、柜台和地板 | 部分使用 |
+| `assets/bounty_building/` | 赏金大楼四联白色兑换柜台与序号屏 | 使用，图片范围触发兑换提示与 F 键交互 |
 | `assets/portal/` | 传送门固定门框、12 帧动态图集和预览 | 使用 |
 | `assets/player/` | 玩家动画图 | 使用 |
 | `assets/items/` | 面包、房卡等物品 | 使用 |
 | `assets/weapons/` | 武器图片 | 使用 |
 | `assets/currency/` | S币图片 | 使用 |
 | `assets/ui/` | HUD 和背包界面 | 使用 |
+| `assets/ui/department_store/` | 百货底板、商品框与页面预览 | 已接入百货购买交互 |
+| `assets/ui/battle/` | 血条、装备框、战斗背景、回合落币提示及预览 | 已接入野区遭遇与战斗 |
+| `assets/player/death/` | 倒地帧、俯视角色与血泊 | 已接入死亡及重生流程 |
+| `assets/effects/earthquake/` | 地震法杖岩峰特效 | 已接入战斗 |
 | `Audio/Sources/` | 原始音源 | 不直接使用 |
 | `Audio/SFX/` | 游戏音效及加工结果 | 使用 |
 | `Audio/Mixes/` | 循环环境音乐/混音 | 使用 |
 | `Audio/Preview/` | 试听文件 | 不使用 |
+| `output/` | 截图、录制视频和历次验收产物 | 不使用 |
 | `tmp/` | 生成过程、预览和临时产物 | 不使用 |
 
 ## 命名约定
@@ -37,7 +47,7 @@
 
 ## 当前运行时资源
 
-运行时引用集中在 `scenes/main.tscn` 和各脚本顶部的 `preload()`：
+运行时引用位于 `scenes/` 场景及各脚本顶部的 `preload()`：
 
 - 背景：`mist-city-dense-background-v3.png`
 - 平台/楼板：`mist-city-stone-platform.png`、`mist-city-inn-wood-floor-rect.png`
@@ -47,6 +57,8 @@
 - 传送门：运行时逐帧读取 `animation_frames/portal-active-00.png` 至 `11.png`；同内容的 4×3 图集和 GIF 保留作生成/预览文件
 - 玩家传送：运行时使用已清除棋盘底的 `player-portal-disassembly-sheet-v2.png` 与 `player-portal-reassembly-drop-sheet-v2.png`，均为 4×2、8 帧透明帧表；v1 保留为原始版本
 - 音频：安全区循环音乐，以及脚步、背包、食用、门和电梯音效
+
+赏金电梯的最新左右方向预览为 `output/bounty-elevator/left-wall-right-open.png`：底层左侧为石墙，右侧完全开放。该目录的其他截图记录中间版本，不能据此恢复右墙或封闭右侧入口。
 
 查找精确引用可执行：
 

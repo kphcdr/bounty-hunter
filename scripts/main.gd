@@ -13,14 +13,21 @@ const ELEVATOR_GATE := preload("res://assets/inn/mist-city-elevator-gate.png")
 const FRONT_DOOR := preload("res://assets/inn/mist-city-front-door-v2.png")
 const ROOM_DOOR := preload("res://assets/inn/mist-city-room-access-door.png")
 const SIDE_DOOR := preload("res://assets/inn/mist-city-side-section-door-v2.png")
+const AUTO_DOOR_RED := preload("res://assets/inn/automatic_door/white-edge-door-closed-red-v1.png")
+const AUTO_DOOR_GREEN := preload("res://assets/inn/automatic_door/white-edge-door-open-green-v1.png")
 const MANAGER := preload("res://assets/inn/mist-city-lobby-manager-counter.png")
 const WINDOW_OPEN := preload("res://assets/inn/mist-city-window-open.png")
 const DEPARTMENT_STORE_SHELF := preload("res://assets/department_store/steel-shelf-3tier-divider-v3.png")
 const DEPARTMENT_STORE_COUNTER := preload("res://assets/department_store/department-store-sales-counter-stick-v1.png")
+const SHOP_CONTROLLER := preload("res://scripts/department_store_shop.gd")
 const STORE_DAGGER := preload("res://assets/weapons/dagger-diagonal-2slot.png")
 const STORE_AMMO := preload("res://assets/items/ammo-box-three-bullets.png")
+const STORE_GUN := preload("res://assets/weapons/semiautomatic-pistol-v2-metal-grip.png")
 const STORE_BREAD := preload("res://assets/items/bread-2x1.png")
 const STORE_GIANT_BURGER := preload("res://assets/items/super-invincible-giant-burger-v2.png")
+const BOUNTY_YANREN := preload("res://assets/monsters/yanren-idle-front-variant-a.png")
+const BOUNTY_SLIME := preload("res://assets/monsters/red_slime/red-slime-idle-v3.png")
+const BOUNTY_EXCHANGE_COUNTER := preload("res://assets/bounty_building/four-station-white-exchange-counter-v1.png")
 const ACTIVE_PORTAL_FRAMES: Array[Texture2D] = [
 	preload("res://assets/portal/animation_frames/portal-active-00.png"),
 	preload("res://assets/portal/animation_frames/portal-active-01.png"),
@@ -46,6 +53,9 @@ const HOTEL_AUTO_DOOR_RANGE := 100.0
 const HOTEL_TRANSFER_COOLDOWN := 2.0
 const HOTEL_FRONT_DOOR_CENTER := Vector2(859, 598)
 const HOTEL_OUTSIDE_SPAWN := Vector2(980, 630)
+const BOUNTY_AUTO_DOOR_CENTER := Vector2(2260, 582.5)
+const BOUNTY_AUTO_DOOR_RANGE := 120.0
+const BOUNTY_AUTO_DOOR_RECT := Rect2(2251, 535, 18, 95)
 const DEPARTMENT_STORE_LEFT := 1100.0
 const DEPARTMENT_STORE_RIGHT := 1860.0
 const DEPARTMENT_STORE_INNER_LEFT := 1118.0
@@ -54,12 +64,27 @@ const DEPARTMENT_STORE_ELEVATOR_LEFT := 1425.0
 const DEPARTMENT_STORE_ELEVATOR_RIGHT := 1535.0
 const FLOOR_LEVELS: Array[float] = [630.0, 520.0, 410.0, 300.0, 190.0, 80.0, -30.0]
 const DEPARTMENT_STORE_FLOOR_LEVELS: Array[float] = [410.0, 300.0, 190.0, 80.0, -30.0, -140.0, -250.0]
+const STORE_COUNTER_RECT := Rect2(1630, 330, 120, 80)
 const DEPARTMENT_STORE_ELEVATOR_LEVELS: Array[float] = [520.0, 410.0, 300.0, 190.0, 80.0, -30.0, -140.0, -250.0]
 const WORLD_GROUND := Rect2(-640, 630, 5120, 90)
 const DEPARTMENT_STORE_ELEVATOR_BASE := Rect2(1425, 520, 110, 110)
-const CITY_PORTAL_RECT := Rect2(1900, 477, 150, 153)
-const CITY_PORTAL_TRIGGER := Rect2(1917, 497, 116, 140)
-const CITY_PORTAL_RETURN_SPAWN := Vector2(2080, 630)
+const BOUNTY_BUILDING_LEFT := 2260.0
+const BOUNTY_BUILDING_RIGHT := 3580.0
+const BOUNTY_ELEVATOR_LEFT := 3580.0
+const BOUNTY_ELEVATOR_RIGHT := 3680.0
+# 电梯右侧完全开放；最底层左侧用实体石墙封住通向大厅的路径。
+const BOUNTY_ELEVATOR_GROUND_LEFT_WALL := Rect2(BOUNTY_ELEVATOR_LEFT - 34.0, 410.0, 34.0, 220.0)
+const BOUNTY_FLOOR_LEVELS: Array[float] = [630.0, 410.0, -30.0, -250.0]
+const BOUNTY_BUILDING_TOP := -1570.0
+# 保持底座贴地；按兑换员头顶与玩家头顶齐平的尺度等比显示。
+const BOUNTY_EXCHANGE_COUNTER_RECT := Rect2(3198.8, 543.14, 272, 86.86)
+const CITY_PORTAL_RECT := Rect2(2400, -30, 431, 440)
+const CITY_PORTAL_TRIGGER := Rect2(2448, 20, 335, 390)
+const CITY_PORTAL_RETURN_SPAWN := Vector2(2900, 410)
+const BOUNTY_MONSTER_TEXTURES := {
+	&"yanren": BOUNTY_YANREN,
+	&"slime": BOUNTY_SLIME,
+}
 const PORTAL_FRAME_COUNT := 12
 const PORTAL_FRAME_DURATION := 0.11
 const CITY_MUSIC_RESTART_DELAY := 3.0
@@ -86,32 +111,123 @@ var room_doors: Array[Dictionary] = []
 var hotel_front_open := false
 var lobby_double_open := false
 var hotel_front_collision: CollisionShape2D
+var hotel_front_auto_door: Sprite2D
+var bounty_front_open := false
+var bounty_front_collision: CollisionShape2D
+var bounty_front_auto_door: Sprite2D
 var department_store_elevator_floor := 0
 var department_store_elevator_target_floor := 0
 var department_store_elevator_y := DEPARTMENT_STORE_ELEVATOR_LEVELS[0]
 var department_store_elevator_moving := false
+var bounty_elevator_floor := 0
+var bounty_elevator_target_floor := 0
+var bounty_elevator_y := BOUNTY_FLOOR_LEVELS[0]
+var bounty_elevator_moving := false
 var front_door_cooldown := 0.0
 var assigned_room_inside := 0
 var door_audio: AudioStreamPlayer
 var elevator_audio: AudioStreamPlayer
 var portal_animation_time := 0.0
 var portal_transfer_started := false
+var world_light: CanvasModulate
+var shop: CanvasLayer
+var bounty_exchange_prompt: Label
+var indoor_lights: Array[PointLight2D] = []
+var indoor_light_positions: Array[Vector2] = []
 
 func _ready() -> void:
 	# 每次启动都从酒店右侧的室外地面开始，禁止沿用屋顶验收镜头的位置。
 	player.global_position = HOTEL_OUTSIDE_SPAWN
+	if GameState.consume_hotel_respawn():
+		player.global_position = GameState.HOTEL_RESPAWN_POSITION
+	world_light = CanvasModulate.new()
+	world_light.name = "DayNightTint"
+	add_child(world_light)
+	world_light.color = GameState.world_light_color()
+	build_indoor_roof_lights()
 	music_restart_timer.wait_time = CITY_MUSIC_RESTART_DELAY
 	city_music.finished.connect(_on_city_music_finished)
 	music_restart_timer.timeout.connect(_restart_city_music)
 	door_audio = make_audio_player(WOOD_DOOR_SOUND, -2.0)
 	elevator_audio = make_audio_player(ELEVATOR_UP_SOUND, -3.0)
 	build_world_collisions()
+	build_hotel_front_auto_door()
+	build_bounty_front_auto_door()
 	build_room_doors()
 	player.set_walkable_steps(DEPARTMENT_STORE_STEPS)
 	ui.room_purchase_requested.connect(_on_room_purchase_requested)
+	shop = SHOP_CONTROLLER.new()
+	shop.name = "DepartmentStoreShop"
+	shop.player = player
+	shop.game_ui = ui
+	shop.counter_rect = STORE_COUNTER_RECT
+	add_child(shop)
+	build_bounty_exchange_prompt()
 	queue_redraw()
 	if GameState.consume_portal_arrival():
 		play_portal_arrival.call_deferred()
+	if OS.has_environment("BOUNTY_CITY_SCREENSHOT"):
+		capture_city_validation_frame.call_deferred()
+
+func capture_city_validation_frame() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if OS.has_environment("BOUNTY_CITY_SCREENSHOT_X"):
+		player.global_position.x = OS.get_environment("BOUNTY_CITY_SCREENSHOT_X").to_float()
+	if OS.has_environment("BOUNTY_CITY_SCREENSHOT_Y"):
+		player.global_position.y = OS.get_environment("BOUNTY_CITY_SCREENSHOT_Y").to_float()
+	if OS.has_environment("BOUNTY_CITY_SCREENSHOT_X") or OS.has_environment("BOUNTY_CITY_SCREENSHOT_Y"):
+		update_bounty_camera(1.0)
+		$Player/Camera2D.reset_smoothing()
+		await get_tree().process_frame
+		await get_tree().process_frame
+	var output_path := OS.get_environment("BOUNTY_CITY_SCREENSHOT")
+	get_viewport().get_texture().get_image().save_png(output_path)
+	get_tree().quit()
+
+func build_indoor_roof_lights() -> void:
+	indoor_light_positions.clear()
+	# 酒店和百货的每层左右空间都在天花板下安装一盏灯。
+	for floor_y in FLOOR_LEVELS:
+		var ceiling_y := floor_y - FLOOR_HEIGHT + 16.0
+		indoor_light_positions.append(Vector2(382.0, ceiling_y))
+		indoor_light_positions.append(Vector2(714.0, ceiling_y))
+	for floor_y in DEPARTMENT_STORE_FLOOR_LEVELS:
+		var ceiling_y := floor_y - FLOOR_HEIGHT + 16.0
+		indoor_light_positions.append(Vector2(1272.0, ceiling_y))
+		indoor_light_positions.append(Vector2(1690.0, ceiling_y))
+	for ceiling_y in [410.0, -30.0, -250.0, BOUNTY_BUILDING_TOP]:
+		indoor_light_positions.append(Vector2(2670.0, ceiling_y + 16.0))
+		indoor_light_positions.append(Vector2(3250.0, ceiling_y + 16.0))
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(1.0, 0.76, 0.38, 0.82))
+	gradient.set_color(1, Color(1.0, 0.52, 0.16, 0.0))
+	var light_texture := GradientTexture2D.new()
+	light_texture.width = 192
+	light_texture.height = 192
+	light_texture.fill = GradientTexture2D.FILL_RADIAL
+	light_texture.fill_from = Vector2(0.5, 0.5)
+	light_texture.fill_to = Vector2(1.0, 0.5)
+	light_texture.gradient = gradient
+	for light_position in indoor_light_positions:
+		var light := PointLight2D.new()
+		light.name = "RoofLight"
+		light.position = light_position
+		light.texture = light_texture
+		light.texture_scale = 1.35
+		light.color = Color("#ffd58a")
+		light.energy = 0.0
+		light.shadow_enabled = false
+		add_child(light)
+		indoor_lights.append(light)
+	update_indoor_roof_lights()
+
+func update_indoor_roof_lights() -> void:
+	# 根据环境光亮度平滑补光，黄昏开始点亮，深夜达到最大强度。
+	var darkness := 1.0 - clampf(world_light.color.get_luminance(), 0.0, 1.0)
+	var energy := smoothstep(0.16, 0.68, darkness) * 1.28
+	for light in indoor_lights:
+		light.energy = energy
 
 func _on_city_music_finished() -> void:
 	music_restart_timer.start()
@@ -162,6 +278,14 @@ func build_world_collisions() -> void:
 		add_solid_wall(step)
 	# 电梯下方补成实体石砖基座；碰撞顶部与最高台阶齐平，不侵占行走空间。
 	add_solid_wall(DEPARTMENT_STORE_ELEVATOR_BASE)
+	# 国际赏金大楼四层实际高度为 220 / 440 / 220 / 1320；电梯在最右侧外墙运行。
+	for floor_y in BOUNTY_FLOOR_LEVELS:
+		add_solid_wall(Rect2(BOUNTY_BUILDING_LEFT, floor_y, BOUNTY_BUILDING_RIGHT - BOUNTY_BUILDING_LEFT, 12.0))
+	add_solid_wall(Rect2(BOUNTY_BUILDING_LEFT, BOUNTY_BUILDING_TOP, BOUNTY_BUILDING_RIGHT - BOUNTY_BUILDING_LEFT, 12.0))
+	# 大楼左侧保留临街入口；外置电梯最底层右进右出，楼上左进左出。
+	add_solid_wall(Rect2(BOUNTY_BUILDING_LEFT, BOUNTY_BUILDING_TOP, 10.0, 2100.0))
+	bounty_front_collision = add_gate_collision(BOUNTY_AUTO_DOOR_RECT)
+	add_solid_wall(BOUNTY_ELEVATOR_GROUND_LEFT_WALL)
 
 func add_gate_collision(rect: Rect2) -> CollisionShape2D:
 	var body := StaticBody2D.new()
@@ -198,16 +322,24 @@ func add_solid_wall(rect: Rect2) -> void:
 
 func _process(_delta: float) -> void:
 	portal_animation_time = fmod(portal_animation_time + _delta, PORTAL_FRAME_COUNT * PORTAL_FRAME_DURATION)
+	world_light.color = GameState.world_light_color()
+	update_indoor_roof_lights()
 	front_door_cooldown = maxf(0.0, front_door_cooldown - _delta)
 	update_hotel_front_auto_door()
+	update_bounty_front_auto_door()
 	var inside_hotel_elevator := is_player_inside_elevator()
 	var inside_department_store_elevator := is_player_inside_department_store_elevator()
-	player.set_physics_process(not ui.inventory_open and not ui.trade_open and not inside_hotel_elevator and not inside_department_store_elevator and not portal_transfer_started)
-	if inside_hotel_elevator:
+	var inside_bounty_elevator := is_player_inside_bounty_elevator()
+	player.set_physics_process(not ui.inventory_open and not ui.trade_open and not shop.is_open and not inside_hotel_elevator and not inside_department_store_elevator and not inside_bounty_elevator and not portal_transfer_started)
+	if inside_hotel_elevator and not shop.is_open:
 		update_elevator_controls(_delta)
-	elif inside_department_store_elevator:
+	elif inside_department_store_elevator and not shop.is_open:
 		update_department_store_elevator_controls(_delta)
-	if Input.is_action_just_pressed("interact") and not ui.inventory_open and not ui.trade_open:
+	elif inside_bounty_elevator and not shop.is_open:
+		update_bounty_elevator_controls(_delta)
+	update_bounty_camera(_delta)
+	update_bounty_exchange_prompt()
+	if Input.is_action_just_pressed("interact") and not ui.inventory_open and not ui.trade_open and not shop.is_open:
 		interact()
 	# 传送门无需按键；脚下进入门洞后直接前往野区。用单次锁避免换场景前重复触发。
 	if not portal_transfer_started and GameState.can_enter_portal() and CITY_PORTAL_TRIGGER.has_point(player.global_position):
@@ -260,14 +392,20 @@ func play_portal_arrival() -> void:
 	# 重组完成后由角色自己走出门洞，不在门中央恢复控制或瞬移到落点。
 	await player.walk_out_of_portal(CITY_PORTAL_RETURN_SPAWN)
 	player.velocity = Vector2.ZERO
+	GameState.start_portal_reentry_cooldown()
 	portal_transfer_started = false
 
 func _unhandled_input(event: InputEvent) -> void:
+	if shop.is_open:
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 		var world_mouse := get_global_mouse_position()
 		var manager_rect := Rect2(700, 548, 132, 78)
 		var lobby_door_rect := Rect2(615, 535, 80, 105)
-		if manager_rect.has_point(world_mouse):
+		if STORE_COUNTER_RECT.has_point(world_mouse):
+			shop.open_shop()
+			get_viewport().set_input_as_handled()
+		elif manager_rect.has_point(world_mouse):
 			if is_player_in_interaction_range(manager_rect.get_center()):
 				ui.open_trade()
 			get_viewport().set_input_as_handled()
@@ -294,12 +432,54 @@ func _unhandled_input(event: InputEvent) -> void:
 					get_viewport().set_input_as_handled()
 					break
 
+func build_hotel_front_auto_door() -> void:
+	hotel_front_auto_door = Sprite2D.new()
+	hotel_front_auto_door.name = "HotelFrontAutomaticDoor"
+	hotel_front_auto_door.centered = false
+	hotel_front_auto_door.position = Vector2(850, 566)
+	# 红绿素材共用画布、中心轴与缩放，切换时顶部探测仪保持原位。
+	hotel_front_auto_door.scale = Vector2(SIDE_DOOR_THICKNESS / 192.0, 64.0 / 768.0)
+	add_child(hotel_front_auto_door)
+	sync_hotel_front_auto_door_visual()
+
+func sync_hotel_front_auto_door_visual() -> void:
+	hotel_front_auto_door.texture = AUTO_DOOR_GREEN if hotel_front_open else AUTO_DOOR_RED
+	# 白色侧剖图表示固定门框；玻璃开门后门框仍完整可见，只切换灯色和碰撞。
+	hotel_front_auto_door.region_enabled = false
+
 func update_hotel_front_auto_door() -> void:
 	var should_open := is_player_in_interaction_range(HOTEL_FRONT_DOOR_CENTER, HOTEL_AUTO_DOOR_RANGE)
 	if should_open == hotel_front_open:
 		return
 	hotel_front_open = should_open
 	hotel_front_collision.set_deferred("disabled", hotel_front_open)
+	sync_hotel_front_auto_door_visual()
+	play_door_sound()
+	queue_redraw()
+
+func build_bounty_front_auto_door() -> void:
+	bounty_front_auto_door = Sprite2D.new()
+	bounty_front_auto_door.name = "BountyHallFrontAutomaticDoor"
+	bounty_front_auto_door.centered = false
+	bounty_front_auto_door.position = BOUNTY_AUTO_DOOR_RECT.position
+	bounty_front_auto_door.scale = Vector2(
+		BOUNTY_AUTO_DOOR_RECT.size.x / 192.0,
+		BOUNTY_AUTO_DOOR_RECT.size.y / 768.0,
+	)
+	add_child(bounty_front_auto_door)
+	sync_bounty_front_auto_door_visual()
+
+func sync_bounty_front_auto_door_visual() -> void:
+	bounty_front_auto_door.texture = AUTO_DOOR_GREEN if bounty_front_open else AUTO_DOOR_RED
+	bounty_front_auto_door.region_enabled = false
+
+func update_bounty_front_auto_door() -> void:
+	var should_open := is_player_in_interaction_range(BOUNTY_AUTO_DOOR_CENTER, BOUNTY_AUTO_DOOR_RANGE)
+	if should_open == bounty_front_open:
+		return
+	bounty_front_open = should_open
+	bounty_front_collision.set_deferred("disabled", bounty_front_open)
+	sync_bounty_front_auto_door_visual()
 	play_door_sound()
 	queue_redraw()
 
@@ -314,6 +494,13 @@ func is_player_inside_department_store_elevator() -> bool:
 		player.global_position.x >= DEPARTMENT_STORE_ELEVATOR_LEFT
 		and player.global_position.x <= DEPARTMENT_STORE_ELEVATOR_RIGHT
 		and absf(player.global_position.y - department_store_elevator_y) < 28.0
+	)
+
+func is_player_inside_bounty_elevator() -> bool:
+	return (
+		player.global_position.x >= BOUNTY_ELEVATOR_LEFT
+		and player.global_position.x <= BOUNTY_ELEVATOR_RIGHT
+		and absf(player.global_position.y - bounty_elevator_y) < 28.0
 	)
 
 func update_elevator_controls(delta: float) -> void:
@@ -381,6 +568,46 @@ func update_department_store_elevator_controls(delta: float) -> void:
 			department_store_elevator_moving = false
 			player.set_floor_height(department_store_elevator_y)
 
+func update_bounty_elevator_controls(delta: float) -> void:
+	if not bounty_elevator_moving:
+		var horizontal := Input.get_axis("move_left", "move_right")
+		var previous_x := player.global_position.x
+		# 乘梯时停用了玩家物理循环，横移仍须检测碰撞，遵守每层各自的墙和出口。
+		player.move_and_collide(Vector2(horizontal * 270.0 * delta, 0.0))
+		player.show_external_horizontal_movement(signf(player.global_position.x - previous_x), delta)
+		if player.global_position.x < BOUNTY_ELEVATOR_LEFT or player.global_position.x > BOUNTY_ELEVATOR_RIGHT:
+			return
+		if Input.is_action_just_pressed("move_up") and bounty_elevator_floor < BOUNTY_FLOOR_LEVELS.size() - 1:
+			bounty_elevator_target_floor = bounty_elevator_floor + 1
+			bounty_elevator_moving = true
+			play_elevator_sound(ELEVATOR_UP_SOUND)
+		elif Input.is_action_just_pressed("move_down") and bounty_elevator_floor > 0:
+			bounty_elevator_target_floor = bounty_elevator_floor - 1
+			bounty_elevator_moving = true
+			play_elevator_sound(ELEVATOR_DOWN_SOUND)
+	if bounty_elevator_moving:
+		player.show_external_horizontal_movement(0.0, delta)
+		var target_y: float = BOUNTY_FLOOR_LEVELS[bounty_elevator_target_floor]
+		bounty_elevator_y = move_toward(bounty_elevator_y, target_y, 280.0 * delta)
+		player.global_position = Vector2(
+			clampf(player.global_position.x, BOUNTY_ELEVATOR_LEFT + 16.0, BOUNTY_ELEVATOR_RIGHT - 16.0),
+			bounty_elevator_y - 2.0,
+		)
+		if is_equal_approx(bounty_elevator_y, target_y):
+			bounty_elevator_floor = bounty_elevator_target_floor
+			bounty_elevator_moving = false
+			player.set_floor_height(bounty_elevator_y)
+
+func update_bounty_camera(delta: float) -> void:
+	var camera: Camera2D = $Player/Camera2D
+	var on_fourth_floor := player.global_position.x >= BOUNTY_BUILDING_LEFT \
+		and player.global_position.x <= BOUNTY_ELEVATOR_RIGHT \
+		and player.global_position.y <= BOUNTY_FLOOR_LEVELS[3] + 24.0
+	var target_zoom := Vector2(0.5, 0.5) if on_fourth_floor else Vector2.ONE
+	var target_offset_y := -660.0 if on_fourth_floor else 0.0
+	camera.zoom = camera.zoom.lerp(target_zoom, clampf(delta * 3.2, 0.0, 1.0))
+	camera.position.y = move_toward(camera.position.y, target_offset_y, 900.0 * delta)
+
 func is_elevator_side_door_open() -> bool:
 	return side_door_is_open_for_floor(elevator_floor)
 
@@ -430,7 +657,41 @@ func sync_side_door_collisions() -> void:
 		var should_open: bool = GameState.can_open(tag) and bool(opened_room_doors.get(tag, false))
 		collision.set_deferred("disabled", should_open)
 
+func build_bounty_exchange_prompt() -> void:
+	bounty_exchange_prompt = Label.new()
+	bounty_exchange_prompt.name = "BountyExchangePrompt"
+	bounty_exchange_prompt.text = "按F键可以兑换"
+	bounty_exchange_prompt.size = Vector2(260, 30)
+	bounty_exchange_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bounty_exchange_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bounty_exchange_prompt.add_theme_font_size_override("font_size", 18)
+	bounty_exchange_prompt.add_theme_color_override("font_color", Color("#fff1c9"))
+	bounty_exchange_prompt.add_theme_color_override("font_outline_color", Color("#18202a"))
+	bounty_exchange_prompt.add_theme_constant_override("outline_size", 4)
+	ui.add_child(bounty_exchange_prompt)
+	bounty_exchange_prompt.hide()
+
+func can_exchange_at_bounty_counter() -> bool:
+	if GameState.is_dead or get_tree().paused or portal_transfer_started:
+		return false
+	if ui.inventory_open or ui.trade_open or shop.is_open:
+		return false
+	# 脚下向上取一点，地板与柜台底边同高时也属于图片覆盖范围。
+	return BOUNTY_EXCHANGE_COUNTER_RECT.has_point(player.global_position - Vector2(0, 1))
+
+func update_bounty_exchange_prompt() -> void:
+	bounty_exchange_prompt.visible = can_exchange_at_bounty_counter()
+	if not bounty_exchange_prompt.visible:
+		return
+	# 提示放在 HUD 层保持清晰，同时跟随玩家头顶与摄像机位置。
+	var head_in_viewport := player.get_global_transform_with_canvas() * Vector2(0, -62)
+	var head_in_ui := ui.get_global_transform_with_canvas().affine_inverse() * head_in_viewport
+	bounty_exchange_prompt.position = head_in_ui - Vector2(bounty_exchange_prompt.size.x * 0.5, bounty_exchange_prompt.size.y + 8.0)
+
 func interact() -> void:
+	if can_exchange_at_bounty_counter():
+		GameState.redeem_bounty_items()
+		return
 	# 房间窗户可独立开关。
 	for door in room_doors:
 		var window_position := Vector2(door.rect.position.x + 90, door.rect.position.y + 16)
@@ -447,8 +708,10 @@ func _on_room_purchase_requested(room_number: int, price: int) -> void:
 
 func _draw() -> void:
 	draw_biomes()
+	draw_city_shadows()
 	draw_hotel()
 	draw_department_store()
+	draw_international_bounty_building()
 	draw_active_portal(CITY_PORTAL_RECT)
 
 func draw_active_portal(target_rect: Rect2) -> void:
@@ -457,9 +720,65 @@ func draw_active_portal(target_rect: Rect2) -> void:
 
 func draw_biomes() -> void:
 	# 远处红蓝楼房固定在屏幕坐标；近景地面和建筑随摄像机移动。
-	var visible_origin := get_viewport().get_canvas_transform().affine_inverse() * Vector2.ZERO
-	draw_texture_rect(CITY_BACKGROUND, Rect2(visible_origin, Vector2(1280, 720)), false)
+	var inverse_canvas := get_viewport().get_canvas_transform().affine_inverse()
+	var visible_origin := inverse_canvas * Vector2.ZERO
+	var visible_end := inverse_canvas * get_viewport_rect().size
+	draw_texture_rect(CITY_BACKGROUND, Rect2(visible_origin, visible_end - visible_origin), false)
+	draw_celestial_cycle(visible_origin)
 	draw_tiled_strip(STONE_PLATFORM, Rect2(WORLD_GROUND.position.x, WORLD_GROUND.position.y, WORLD_GROUND.size.x, 62), 62.0)
+
+func draw_celestial_cycle(visible_origin: Vector2) -> void:
+	var fraction := GameState.day_fraction()
+	if fraction >= 0.22 and fraction <= 0.78:
+		var progress := clampf((fraction - 0.22) / 0.56, 0.0, 1.0)
+		var center := visible_origin + Vector2(
+			lerpf(70.0, 1210.0, progress),
+			390.0 - sin(progress * PI) * 320.0,
+		)
+		var warmth := 1.0 - GameState.sun_elevation()
+		var sun_color := Color("#fff1a8").lerp(Color("#f29a57"), warmth * 0.72)
+		draw_circle(center, 34.0, Color(sun_color, 0.10))
+		draw_circle(center, 24.0, Color(sun_color, 0.22))
+		draw_circle(center, 14.0, sun_color)
+	else:
+		var night_progress := (fraction - 0.75) / 0.5 if fraction >= 0.75 else (fraction + 0.25) / 0.5
+		night_progress = clampf(night_progress, 0.0, 1.0)
+		var moon_center := visible_origin + Vector2(
+			lerpf(70.0, 1210.0, night_progress),
+			385.0 - sin(night_progress * PI) * 295.0,
+		)
+		draw_circle(moon_center, 18.0, Color(0.72, 0.80, 0.96, 0.16))
+		draw_circle(moon_center, 10.0, Color("#dbe3ef"))
+
+func draw_city_shadows() -> void:
+	# 影子直接画进世界背景层：柔边外影、实体核心和收窄远端形成伪 3D 透视。
+	draw_projected_shadow(Vector2(473, GROUND_Y), 790.0, 740.0)
+	draw_projected_shadow(Vector2((DEPARTMENT_STORE_LEFT + DEPARTMENT_STORE_RIGHT) * 0.5, GROUND_Y), DEPARTMENT_STORE_RIGHT - DEPARTMENT_STORE_LEFT, 900.0)
+	draw_projected_shadow(Vector2((BOUNTY_BUILDING_LEFT + BOUNTY_BUILDING_RIGHT) * 0.5, GROUND_Y), BOUNTY_BUILDING_RIGHT - BOUNTY_BUILDING_LEFT, 2200.0)
+	draw_projected_shadow(Vector2(CITY_PORTAL_RECT.get_center().x, CITY_PORTAL_RECT.end.y), 92.0, 153.0)
+	draw_projected_shadow(player.global_position, 28.0, 62.0)
+
+func draw_projected_shadow(anchor: Vector2, object_width: float, object_height: float) -> void:
+	var height_factor := clampf(object_height / 90.0, 0.45, 2.2)
+	var length := GameState.shadow_length() * height_factor
+	var direction := GameState.sun_horizontal_direction()
+	var offset := Vector2(direction * length, minf(66.0, 7.0 + length * 0.18))
+	var far_width := maxf(8.0, object_width * 0.22)
+	var opacity := GameState.shadow_opacity()
+	var outer := PackedVector2Array([
+		anchor + Vector2(-object_width * 0.5 - 5.0, 0),
+		anchor + Vector2(object_width * 0.5 + 5.0, 0),
+		anchor + offset + Vector2(far_width * 0.5 + 9.0, 5.0),
+		anchor + offset + Vector2(-far_width * 0.5 - 9.0, 5.0),
+	])
+	var core := PackedVector2Array([
+		anchor + Vector2(-object_width * 0.5, 0),
+		anchor + Vector2(object_width * 0.5, 0),
+		anchor + offset + Vector2(far_width * 0.5, 0),
+		anchor + offset + Vector2(-far_width * 0.5, 0),
+	])
+	draw_colored_polygon(outer, Color(0.08, 0.09, 0.13, opacity * 0.24))
+	draw_colored_polygon(core, Color(0.055, 0.065, 0.09, opacity))
 
 func draw_hotel() -> void:
 	# 酒店直接嵌在迷雾都市中：左侧电梯井、右侧临街入口。
@@ -486,9 +805,10 @@ func draw_hotel() -> void:
 	draw_vertical_texture_strip(STONE_WALL_SECTION, Rect2(78, -112, 22, 760))
 	draw_vertical_texture_strip(STONE_WALL_SECTION, Rect2(846, -112, 22, 652))
 	draw_texture_rect(STONE_ROOF_SECTION, Rect2(78, -140, 790, 28), false)
+	# 临街剖面门上方补齐石质门楣；正面门本来就贴在墙上，不额外覆盖。
+	draw_texture_rect(STONE_WALL_SECTION, Rect2(846, 540, 22, 26), false)
 	draw_texture_rect(ELEVATOR_GATE, Rect2(105, elevator_y - 68, 78, 68), false)
-	# 临街剖面门开关时始终可见；开启时门页向墙侧收拢。
-	draw_texture_rect(SIDE_DOOR, Rect2(860 if hotel_front_open else 850, 566, 6 if hotel_front_open else SIDE_DOOR_THICKNESS, 64), false)
+	# 临街自动门由独立精灵绘制白色门板及红绿探测灯。
 	# 大堂经理和柜台保持在一层净高以内。
 	draw_texture_rect(MANAGER, Rect2(707, 565, 108, 61), false)
 	# 经理柜台旁的双开门通往电梯与客房区。
@@ -503,6 +823,10 @@ func draw_hotel() -> void:
 		draw_texture_rect(FRONT_DOOR, Rect2(678, 550, 10, 80), false)
 	for door in room_doors:
 		var rect: Rect2 = door.rect
+		var door_ceiling_y: float = FLOOR_LEVELS[door.floor] - FLOOR_HEIGHT
+		var lintel_height := maxf(0.0, rect.position.y - door_ceiling_y)
+		if door.side and lintel_height > 0.0:
+			draw_texture_rect(WOOD_WALL_SECTION, Rect2(rect.position.x, door_ceiling_y, rect.size.x, lintel_height), false)
 		var tag := StringName("room_%02d" % door.number)
 		var texture: Texture2D = SIDE_DOOR if door.side else ROOM_DOOR
 		var door_tint := Color.WHITE if GameState.can_open(tag) else Color(0.55, 0.55, 0.55, 1)
@@ -631,6 +955,143 @@ func draw_department_store() -> void:
 		Rect2(DEPARTMENT_STORE_ELEVATOR_LEFT + 8, department_store_elevator_y - 8, DEPARTMENT_STORE_ELEVATOR_RIGHT - DEPARTMENT_STORE_ELEVATOR_LEFT - 16, 16),
 		16.0,
 	)
+	draw_department_store_name()
+
+func draw_department_store_name() -> void:
+	# 在最底层左右楼梯的内边缘之间自动选字号，不拉伸字体本身。
+	var text := "百货大楼"
+	var font := ThemeDB.fallback_font
+	var available_width := DEPARTMENT_STORE_ELEVATOR_BASE.size.x
+	var font_size := 8
+	for candidate_size in range(8, 42):
+		if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, candidate_size).x > available_width:
+			break
+		font_size = candidate_size
+	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+	var position := Vector2(
+		DEPARTMENT_STORE_ELEVATOR_BASE.get_center().x - text_size.x * 0.5,
+		DEPARTMENT_STORE_ELEVATOR_BASE.get_center().y + text_size.y * 0.35,
+	)
+	draw_string(font, position + Vector2(2, 2), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(0.05, 0.06, 0.07, 0.72))
+	draw_string(font, position, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#f1d59b"))
+
+func draw_international_bounty_building() -> void:
+	# 四层实际层高依次为 220、440、220、1320 像素。
+	var first_rect := Rect2(BOUNTY_BUILDING_LEFT, 410, BOUNTY_BUILDING_RIGHT - BOUNTY_BUILDING_LEFT, 220)
+	var second_rect := Rect2(BOUNTY_BUILDING_LEFT, -30, BOUNTY_BUILDING_RIGHT - BOUNTY_BUILDING_LEFT, 440)
+	var third_rect := Rect2(BOUNTY_BUILDING_LEFT, -250, BOUNTY_BUILDING_RIGHT - BOUNTY_BUILDING_LEFT, 220)
+	var board_rect := Rect2(BOUNTY_BUILDING_LEFT, BOUNTY_BUILDING_TOP, BOUNTY_BUILDING_RIGHT - BOUNTY_BUILDING_LEFT, 1320)
+	draw_texture_rect(WOOD_BACK_WALL, first_rect, false, Color(0.74, 0.68, 0.58, 1.0))
+	draw_texture_rect(WOOD_BACK_WALL, second_rect, false, Color(0.70, 0.65, 0.57, 1.0))
+	draw_texture_rect(WOOD_BACK_WALL, third_rect, false, Color(0.46, 0.45, 0.45, 1.0))
+	draw_bounty_mosaic(third_rect)
+	draw_rect(board_rect, Color("#202226"))
+	draw_rect(board_rect.grow(-18.0), Color("#34302c"), false, 6.0)
+	for floor_y in BOUNTY_FLOOR_LEVELS:
+		draw_tiled_strip(WOOD_FLOOR, Rect2(BOUNTY_BUILDING_LEFT, floor_y - 8.0, BOUNTY_BUILDING_RIGHT - BOUNTY_BUILDING_LEFT, 18.0), 18.0)
+	draw_texture_rect(STONE_ROOF_SECTION, Rect2(BOUNTY_BUILDING_LEFT, BOUNTY_BUILDING_TOP, BOUNTY_BUILDING_RIGHT - BOUNTY_BUILDING_LEFT, 28), false)
+	draw_vertical_texture_strip(STONE_WALL_SECTION, Rect2(BOUNTY_BUILDING_LEFT, BOUNTY_BUILDING_TOP, 22, 2200))
+	# 底层左墙由电梯独立绘制，避免只剩一条不明显的大楼外墙边线。
+	draw_vertical_texture_strip(STONE_WALL_SECTION, Rect2(BOUNTY_BUILDING_RIGHT - 22, BOUNTY_BUILDING_TOP, 22, BOUNTY_ELEVATOR_GROUND_LEFT_WALL.position.y - BOUNTY_BUILDING_TOP))
+	# 一层留出临街入口；名称直接绘制在入口上方。
+	draw_rect(Rect2(BOUNTY_BUILDING_LEFT, 535, 22, 95), Color("#121416"))
+	draw_string(ThemeDB.fallback_font, Vector2(BOUNTY_BUILDING_LEFT + 58, 462), "国际赏金大楼", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("#f0d49a"))
+	draw_string(ThemeDB.fallback_font, Vector2(BOUNTY_BUILDING_LEFT + 58, 494), "INTERNATIONAL BOUNTY HALL", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#b9a47e"))
+	# 四联兑换柜台没有碰撞体，玩家可从正面穿过。右边缘距电梯左侧恰好 110 像素。
+	draw_texture_rect(BOUNTY_EXCHANGE_COUNTER, BOUNTY_EXCHANGE_COUNTER_RECT, false)
+	draw_bounty_board(board_rect)
+	draw_bounty_elevator()
+
+func draw_bounty_mosaic(rect: Rect2) -> void:
+	# 第三层使用不规则方块覆盖，明确呈现马赛克而不是模糊拉伸。
+	var colors: Array[Color] = [Color("#514c4b"), Color("#625957"), Color("#403f42"), Color("#736461")]
+	var block_size := Vector2(34, 28)
+	var row := 0
+	var y := rect.position.y
+	while y < rect.end.y:
+		var column := 0
+		var x := rect.position.x
+		while x < rect.end.x:
+			var block_rect := Rect2(x, y, minf(block_size.x, rect.end.x - x), minf(block_size.y, rect.end.y - y))
+			draw_rect(block_rect, colors[(row * 3 + column * 5) % colors.size()])
+			draw_rect(block_rect, Color(0.08, 0.08, 0.09, 0.45), false, 1.0)
+			x += block_size.x
+			column += 1
+		y += block_size.y
+		row += 1
+	draw_string(ThemeDB.fallback_font, Vector2(rect.position.x + 40, rect.get_center().y), "保密区域", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(0.92, 0.89, 0.84, 0.72))
+
+func draw_bounty_board(board_rect: Rect2) -> void:
+	draw_string(ThemeDB.fallback_font, Vector2(board_rect.position.x + 48, board_rect.position.y + 210), "赏金公示栏", HORIZONTAL_ALIGNMENT_LEFT, -1, 46, Color("#f3d48d"))
+	draw_string(ThemeDB.fallback_font, Vector2(board_rect.position.x + 50, board_rect.position.y + 244), "已发现怪物档案", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#aa9b83"))
+	var monster_kinds: Array = GameState.MONSTER_TYPES.keys()
+	var card_width := 260.0
+	var card_height := 390.0
+	var card_gap := 28.0
+	for monster_index in monster_kinds.size():
+		var kind: StringName = monster_kinds[monster_index]
+		var card_rect := Rect2(
+			board_rect.position + Vector2(50.0 + monster_index * (card_width + card_gap), 286.0),
+			Vector2(card_width, card_height),
+		)
+		draw_bounty_monster_card(kind, card_rect)
+
+func draw_bounty_monster_card(kind: StringName, rect: Rect2) -> void:
+	var definition: Dictionary = GameState.monster_definition(kind)
+	var attack_kind := StringName(definition.get("attack_kind", &""))
+	var attack_definition: Dictionary = CombatWeaponRules.DEFINITIONS.get(attack_kind, {})
+	draw_rect(rect, Color("#17191c"))
+	draw_rect(rect, Color("#a9936d"), false, 4.0)
+	var texture: Texture2D = BOUNTY_MONSTER_TEXTURES.get(kind)
+	if texture != null:
+		draw_texture_contained(texture, Rect2(rect.position + Vector2(38, 24), Vector2(rect.size.x - 76, 170)))
+	else:
+		draw_string(ThemeDB.fallback_font, rect.position + Vector2(78, 118), "暂无图像", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("#81796d"))
+	draw_string(ThemeDB.fallback_font, rect.position + Vector2(0, 226), str(definition.get("name", kind)), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 28, Color("#f1dfb7"))
+	draw_string(
+		ThemeDB.fallback_font,
+		rect.position + Vector2(0, 272),
+		"血量 %d　攻击力 %d" % [int(definition.get("max_health", 0)), int(attack_definition.get("damage", 0))],
+		HORIZONTAL_ALIGNMENT_CENTER,
+		rect.size.x,
+		19,
+		Color("#d4c7ad"),
+	)
+	draw_line(rect.position + Vector2(24, 306), rect.position + Vector2(rect.size.x - 24, 306), Color("#665b49"), 2.0)
+	var reward := GameState.bounty_reward(kind)
+	var bounty_text := "赏金：%d S币" % reward if reward > 0 else "赏金：　　S币"
+	draw_string(ThemeDB.fallback_font, rect.position + Vector2(0, 350), bounty_text, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 20, Color("#f0c96f"))
+
+func draw_texture_contained(texture: Texture2D, target: Rect2) -> void:
+	var texture_size := texture.get_size()
+	if texture_size.x <= 0.0 or texture_size.y <= 0.0:
+		return
+	var scale_factor := minf(target.size.x / texture_size.x, target.size.y / texture_size.y)
+	var draw_size := texture_size * scale_factor
+	var draw_rect := Rect2(target.get_center() - draw_size * 0.5, draw_size)
+	draw_texture_rect(texture, draw_rect, false)
+
+func draw_bounty_elevator() -> void:
+	# 电梯贴建筑最右侧外墙；第四层只在地板边缘停靠，不让井道贯穿公示区。
+	draw_rect(Rect2(BOUNTY_ELEVATOR_LEFT, -330, BOUNTY_ELEVATOR_RIGHT - BOUNTY_ELEVATOR_LEFT, 960), Color("#202728"))
+	# 轿厢只画左框和顶框，右侧不画墙或竖框，明确留出通行方向。
+	draw_polyline(
+		PackedVector2Array([
+			Vector2(BOUNTY_ELEVATOR_LEFT + 8, bounty_elevator_y),
+			Vector2(BOUNTY_ELEVATOR_LEFT + 8, bounty_elevator_y - 78),
+			Vector2(BOUNTY_ELEVATOR_RIGHT - 8, bounty_elevator_y - 78),
+		]),
+		Color("#8c9693"),
+		3.0,
+	)
+	draw_tiled_strip(
+		STONE_PLATFORM,
+		Rect2(BOUNTY_ELEVATOR_LEFT + 6, bounty_elevator_y - 8, BOUNTY_ELEVATOR_RIGHT - BOUNTY_ELEVATOR_LEFT - 12, 16),
+		16.0,
+	)
+	# 明确显示最底层封闭的左墙：石砖、实色底和碰撞共用同一范围。
+	draw_rect(BOUNTY_ELEVATOR_GROUND_LEFT_WALL, Color("#616b74"))
+	draw_vertical_texture_strip(STONE_WALL_SECTION, BOUNTY_ELEVATOR_GROUND_LEFT_WALL)
 
 func draw_stone_step(step: Rect2) -> void:
 	# 先铺不透明石质底层，再叠石砖纹理，封住透明边缘及上下左右接缝。
@@ -643,12 +1104,14 @@ func draw_stone_step(step: Rect2) -> void:
 
 func draw_department_store_shelves() -> void:
 	var shelf_x_positions: Array[float] = [1130.0, 1272.0, 1568.0, 1710.0]
-	# 一层只有一个货架陈列商品：左列三层匕首、右列三层子弹；其余货架保持空。
+	# 一层左侧陈列匕首、子弹和手枪，每种商品各占一列。
 	var first_floor_y := DEPARTMENT_STORE_FLOOR_LEVELS[0] - 80.0
 	draw_stocked_department_store_shelf(Rect2(1130, first_floor_y, 120, 80), STORE_DAGGER, STORE_AMMO)
 	draw_department_store_shelf(Rect2(1272, first_floor_y, 120, 80))
+	for bottom_offset: float in [36.0, 60.0, 80.0]:
+		draw_store_shelf_item(STORE_GUN, Vector2(1302, first_floor_y + bottom_offset), true)
 	# 电梯右手边放新版柜台和柜台内售货员。
-	draw_department_store_counter(Rect2(1630, DEPARTMENT_STORE_FLOOR_LEVELS[0] - 80, 120, 80))
+	draw_department_store_counter(STORE_COUNTER_RECT)
 
 	for floor_index in range(1, DEPARTMENT_STORE_FLOOR_LEVELS.size()):
 		var shelf_y := DEPARTMENT_STORE_FLOOR_LEVELS[floor_index] - 80.0
