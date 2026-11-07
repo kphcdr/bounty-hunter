@@ -58,7 +58,7 @@
 - 玩家传送：运行时使用已清除棋盘底的 `player-portal-disassembly-sheet-v2.png` 与 `player-portal-reassembly-drop-sheet-v2.png`，均为 4×2、8 帧透明帧表；v1 保留为原始版本
 - 音频：安全区循环音乐，以及脚步、背包、食用、门和电梯音效
 
-赏金电梯的最新左右方向预览为 `output/bounty-elevator/left-wall-right-open.png`：底层左侧为石墙，右侧完全开放。该目录的其他截图记录中间版本，不能据此恢复右墙或封闭右侧入口。
+赏金电梯现为左侧入口、右侧全高石墙。`output/bounty-elevator/left-wall-right-open.png` 等现有截图记录旧方向，不代表当前场景。
 
 查找精确引用可执行：
 

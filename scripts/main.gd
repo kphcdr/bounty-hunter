@@ -72,8 +72,8 @@ const BOUNTY_BUILDING_LEFT := 2260.0
 const BOUNTY_BUILDING_RIGHT := 3580.0
 const BOUNTY_ELEVATOR_LEFT := 3580.0
 const BOUNTY_ELEVATOR_RIGHT := 3680.0
-# 电梯右侧完全开放；最底层左侧用实体石墙封住通向大厅的路径。
-const BOUNTY_ELEVATOR_GROUND_LEFT_WALL := Rect2(BOUNTY_ELEVATOR_LEFT - 34.0, 410.0, 34.0, 220.0)
+# 左侧通向大楼，右侧整面石墙与碰撞共用同一范围。
+const BOUNTY_ELEVATOR_RIGHT_WALL := Rect2(BOUNTY_ELEVATOR_RIGHT, -330.0, 34.0, 960.0)
 const BOUNTY_FLOOR_LEVELS: Array[float] = [630.0, 410.0, -30.0, -250.0]
 const BOUNTY_BUILDING_TOP := -1570.0
 # 保持底座贴地；按兑换员头顶与玩家头顶齐平的尺度等比显示。
@@ -282,10 +282,10 @@ func build_world_collisions() -> void:
 	for floor_y in BOUNTY_FLOOR_LEVELS:
 		add_solid_wall(Rect2(BOUNTY_BUILDING_LEFT, floor_y, BOUNTY_BUILDING_RIGHT - BOUNTY_BUILDING_LEFT, 12.0))
 	add_solid_wall(Rect2(BOUNTY_BUILDING_LEFT, BOUNTY_BUILDING_TOP, BOUNTY_BUILDING_RIGHT - BOUNTY_BUILDING_LEFT, 12.0))
-	# 大楼左侧保留临街入口；外置电梯最底层右进右出，楼上左进左出。
+	# 大楼左侧保留临街入口；外置电梯各层从左侧进出。
 	add_solid_wall(Rect2(BOUNTY_BUILDING_LEFT, BOUNTY_BUILDING_TOP, 10.0, 2100.0))
 	bounty_front_collision = add_gate_collision(BOUNTY_AUTO_DOOR_RECT)
-	add_solid_wall(BOUNTY_ELEVATOR_GROUND_LEFT_WALL)
+	add_solid_wall(BOUNTY_ELEVATOR_RIGHT_WALL)
 
 func add_gate_collision(rect: Rect2) -> CollisionShape2D:
 	var body := StaticBody2D.new()
@@ -991,8 +991,7 @@ func draw_international_bounty_building() -> void:
 		draw_tiled_strip(WOOD_FLOOR, Rect2(BOUNTY_BUILDING_LEFT, floor_y - 8.0, BOUNTY_BUILDING_RIGHT - BOUNTY_BUILDING_LEFT, 18.0), 18.0)
 	draw_texture_rect(STONE_ROOF_SECTION, Rect2(BOUNTY_BUILDING_LEFT, BOUNTY_BUILDING_TOP, BOUNTY_BUILDING_RIGHT - BOUNTY_BUILDING_LEFT, 28), false)
 	draw_vertical_texture_strip(STONE_WALL_SECTION, Rect2(BOUNTY_BUILDING_LEFT, BOUNTY_BUILDING_TOP, 22, 2200))
-	# 底层左墙由电梯独立绘制，避免只剩一条不明显的大楼外墙边线。
-	draw_vertical_texture_strip(STONE_WALL_SECTION, Rect2(BOUNTY_BUILDING_RIGHT - 22, BOUNTY_BUILDING_TOP, 22, BOUNTY_ELEVATOR_GROUND_LEFT_WALL.position.y - BOUNTY_BUILDING_TOP))
+	# 电梯左侧是各层通往大厅的入口，不绘制外墙。
 	# 一层留出临街入口；名称直接绘制在入口上方。
 	draw_rect(Rect2(BOUNTY_BUILDING_LEFT, 535, 22, 95), Color("#121416"))
 	draw_string(ThemeDB.fallback_font, Vector2(BOUNTY_BUILDING_LEFT + 58, 462), "国际赏金大楼", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("#f0d49a"))
@@ -1074,10 +1073,9 @@ func draw_texture_contained(texture: Texture2D, target: Rect2) -> void:
 func draw_bounty_elevator() -> void:
 	# 电梯贴建筑最右侧外墙；第四层只在地板边缘停靠，不让井道贯穿公示区。
 	draw_rect(Rect2(BOUNTY_ELEVATOR_LEFT, -330, BOUNTY_ELEVATOR_RIGHT - BOUNTY_ELEVATOR_LEFT, 960), Color("#202728"))
-	# 轿厢只画左框和顶框，右侧不画墙或竖框，明确留出通行方向。
+	# 轿厢只画顶框，左侧留作出入口；右侧由固定石墙封闭。
 	draw_polyline(
 		PackedVector2Array([
-			Vector2(BOUNTY_ELEVATOR_LEFT + 8, bounty_elevator_y),
 			Vector2(BOUNTY_ELEVATOR_LEFT + 8, bounty_elevator_y - 78),
 			Vector2(BOUNTY_ELEVATOR_RIGHT - 8, bounty_elevator_y - 78),
 		]),
@@ -1089,9 +1087,9 @@ func draw_bounty_elevator() -> void:
 		Rect2(BOUNTY_ELEVATOR_LEFT + 6, bounty_elevator_y - 8, BOUNTY_ELEVATOR_RIGHT - BOUNTY_ELEVATOR_LEFT - 12, 16),
 		16.0,
 	)
-	# 明确显示最底层封闭的左墙：石砖、实色底和碰撞共用同一范围。
-	draw_rect(BOUNTY_ELEVATOR_GROUND_LEFT_WALL, Color("#616b74"))
-	draw_vertical_texture_strip(STONE_WALL_SECTION, BOUNTY_ELEVATOR_GROUND_LEFT_WALL)
+	# 整个井道右侧显示连续石墙；石砖、实色底和碰撞共用同一范围。
+	draw_rect(BOUNTY_ELEVATOR_RIGHT_WALL, Color("#616b74"))
+	draw_vertical_texture_strip(STONE_WALL_SECTION, BOUNTY_ELEVATOR_RIGHT_WALL)
 
 func draw_stone_step(step: Rect2) -> void:
 	# 先铺不透明石质底层，再叠石砖纹理，封住透明边缘及上下左右接缝。

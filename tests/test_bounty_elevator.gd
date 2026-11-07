@@ -51,7 +51,7 @@ func travel(action: StringName, target_floor: int, horizontal: StringName) -> vo
 		if not city.bounty_elevator_moving:
 			break
 	Input.action_release(horizontal)
-	check(remained_inside, "右侧开放时，升降途中按住横向键仍不能脱离轿厢")
+	check(remained_inside, "升降途中按住横向键仍不能脱离轿厢")
 	check(not city.bounty_elevator_moving and city.bounty_elevator_floor == target_floor, "电梯应到达目标楼层")
 	check(absf(city.player.global_position.y - city.BOUNTY_FLOOR_LEVELS[target_floor]) <= 2.1, "到站时角色应站在本层地板高度")
 
@@ -67,40 +67,15 @@ func run_checks() -> void:
 	await physics_frame
 	await process_frame
 
-	# 最底层的入口与楼上相反：右侧通向室外，左侧不能穿进大楼。
-	await park_at(0, 3630.0)
-	await walk(&"move_left", 60)
-	check(city.player.global_position.x - 14.0 >= city.BOUNTY_ELEVATOR_LEFT - 0.1,
-		"最底层持续左移应被左墙挡住")
-	check(city.is_player_inside_bounty_elevator(), "最底层撞左墙后仍留在轿厢")
-	await park_at(0, 3630.0)
-	Input.action_press("move_left")
-	await tick(0.5)
-	Input.action_release("move_left")
-	check(city.player.global_position.x - 14.0 >= city.BOUNTY_ELEVATOR_LEFT - 0.1,
-		"最底层大帧间隔也不能穿过左墙")
-	await park_at(0, 3500.0)
-	await walk(&"move_right", 40)
-	check(city.player.global_position.x + 14.0 <= city.BOUNTY_ELEVATOR_GROUND_LEFT_WALL.position.x + 0.1,
-		"最底层从大厅也不能向右穿过左墙")
-	await park_at(0, 3630.0)
-	await walk(&"move_right", 32)
-	check(city.player.global_position.x > city.BOUNTY_ELEVATOR_RIGHT + 40.0,
-		"最底层可从右侧走出电梯到室外")
-	check(absf(city.player.global_position.y - city.bounty_elevator_y) < 3.0,
-		"最底层出梯后由室外地面承接")
-	await walk(&"move_left", 32)
-	check(city.is_player_inside_bounty_elevator(), "最底层可从右侧重新走入电梯")
-
-	for floor_index in range(1, city.BOUNTY_FLOOR_LEVELS.size()):
+	for floor_index in range(city.BOUNTY_FLOOR_LEVELS.size()):
 		await park_at(floor_index, 3630.0)
-		# 单独检查水平通道，楼外没有楼板，不把正常下落误判为右侧阻挡。
 		city.player.move_and_collide(Vector2(140.0, 0.0))
-		check(city.player.global_position.x > city.BOUNTY_ELEVATOR_RIGHT + 40.0,
-			"第%d层右侧没有遗留墙体碰撞" % (floor_index + 1))
+		check(city.player.global_position.x + 14.0 <= city.BOUNTY_ELEVATOR_RIGHT + 0.1,
+			"第%d层从轿厢不能穿过右墙" % (floor_index + 1))
+		await park_at(floor_index, 3750.0)
 		city.player.move_and_collide(Vector2(-140.0, 0.0))
-		check(city.is_player_inside_bounty_elevator(),
-			"第%d层右侧通道可反向通过" % (floor_index + 1))
+		check(city.player.global_position.x - 14.0 >= city.BOUNTY_ELEVATOR_RIGHT_WALL.end.x - 0.1,
+			"第%d层从外侧也不能穿过右墙" % (floor_index + 1))
 		await park_at(floor_index, 3630.0)
 		await walk(&"move_left", 32)
 		check(city.player.global_position.x < city.BOUNTY_ELEVATOR_LEFT - 40.0,
@@ -110,17 +85,18 @@ func run_checks() -> void:
 		await walk(&"move_right", 32)
 		check(city.is_player_inside_bounty_elevator(), "第%d层可从大厅重新走入电梯" % (floor_index + 1))
 
-	await park_at(0, 3730.0)
-	await walk(&"move_left", 20)
+	await park_at(0, 3500.0)
+	await walk(&"move_right", 32)
+	check(city.is_player_inside_bounty_elevator(), "最底层可从大厅进入电梯")
 	for floor_index in range(1, city.BOUNTY_FLOOR_LEVELS.size()):
 		await travel(&"move_up", floor_index, &"move_right")
 	for floor_index in range(city.BOUNTY_FLOOR_LEVELS.size() - 2, -1, -1):
 		await travel(&"move_down", floor_index, &"move_left")
-	await walk(&"move_right", 40)
-	check(city.player.global_position.x > city.BOUNTY_ELEVATOR_RIGHT + 40.0,
-		"从楼上乘梯返回最底层后，仍可向右走出")
+	await walk(&"move_left", 40)
+	check(city.player.global_position.x < city.BOUNTY_ELEVATOR_LEFT - 40.0,
+		"从楼上乘梯返回最底层后，可向左走出")
 	check(absf(city.player.global_position.y - city.bounty_elevator_y) < 3.0,
-		"返回最底层后向右出梯不会坠落")
+		"返回最底层后向左出梯不会坠落")
 
 	for audio in city.find_children("*", "AudioStreamPlayer", true, false):
 		audio.stop()
