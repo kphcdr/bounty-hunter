@@ -27,6 +27,9 @@ var trade_dialogue := ""
 var hovered_room := -1
 var notice := ""
 var notice_time := 0.0
+var notice_layer: CanvasLayer
+var notice_panel: Panel
+var notice_label: Label
 var dragged_item: StringName = &""
 var dragged_grab_cell := Vector2i.ZERO
 var drag_mouse_position := Vector2.ZERO
@@ -43,6 +46,7 @@ var staff_inventory_texture: AtlasTexture
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
+	build_notice_overlay()
 	# 素材两侧有很宽的近透明留白，按杖身范围显示才不会被压成一格高。
 	staff_inventory_texture = AtlasTexture.new()
 	staff_inventory_texture.atlas = WeaponArt.texture_for(&"earthquake_staff")
@@ -71,6 +75,7 @@ func _process(delta: float) -> void:
 		notice_time -= delta
 		if notice_time <= 0.0:
 			notice = ""
+			notice_panel.hide()
 			queue_redraw()
 	for item in GameState.items:
 		var target := deg_to_rad(float(item.get("rotation", 0)))
@@ -156,6 +161,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func show_notice(text: String) -> void:
 	notice = text
 	notice_time = 2.4
+	notice_label.text = text
+	notice_panel.visible = not text.is_empty()
 	queue_redraw()
 
 func open_trade() -> void:
@@ -210,13 +217,33 @@ func close_panels() -> void:
 
 func _draw() -> void:
 	draw_hud()
-	if not notice.is_empty():
-		draw_rect(Rect2(430, 76, 420, 48), Color(0.04, 0.035, 0.03, 0.92))
-		draw_string(ThemeDB.fallback_font, Vector2(430, 107), notice, HORIZONTAL_ALIGNMENT_CENTER, 420, 20, Color.WHITE)
 	if inventory_open:
 		draw_inventory()
 	if trade_open:
 		draw_trade()
+
+func build_notice_overlay() -> void:
+	notice_layer = CanvasLayer.new()
+	notice_layer.layer = 100
+	notice_layer.name = "NoticeOverlay"
+	add_child(notice_layer)
+	notice_panel = Panel.new()
+	notice_panel.position = Vector2(430, 76)
+	notice_panel.size = Vector2(420, 48)
+	notice_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var background := StyleBoxFlat.new()
+	background.bg_color = Color(0.04, 0.035, 0.03, 0.92)
+	notice_panel.add_theme_stylebox_override("panel", background)
+	notice_layer.add_child(notice_panel)
+	notice_label = Label.new()
+	notice_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	notice_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	notice_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	notice_label.add_theme_font_size_override("font_size", 20)
+	notice_label.add_theme_color_override("font_color", Color.WHITE)
+	notice_panel.add_child(notice_label)
+	notice_panel.hide()
 
 func draw_hud() -> void:
 	var player_node: Node2D = get_node("../../Player")

@@ -17,6 +17,7 @@ const AUTO_DOOR_RED := preload("res://assets/inn/automatic_door/white-edge-door-
 const AUTO_DOOR_GREEN := preload("res://assets/inn/automatic_door/white-edge-door-open-green-v1.png")
 const MANAGER := preload("res://assets/inn/mist-city-lobby-manager-counter.png")
 const WINDOW_OPEN := preload("res://assets/inn/mist-city-window-open.png")
+const HOTEL_WINDOW_OFFSET := Vector2(90, 6)
 const DEPARTMENT_STORE_SHELF := preload("res://assets/department_store/steel-shelf-3tier-divider-v3.png")
 const DEPARTMENT_STORE_COUNTER := preload("res://assets/department_store/department-store-sales-counter-stick-v1.png")
 const SHOP_CONTROLLER := preload("res://scripts/department_store_shop.gd")
@@ -28,6 +29,8 @@ const STORE_GIANT_BURGER := preload("res://assets/items/super-invincible-giant-b
 const BOUNTY_YANREN := preload("res://assets/monsters/yanren-idle-front-variant-a.png")
 const BOUNTY_SLIME := preload("res://assets/monsters/red_slime/red-slime-idle-v3.png")
 const BOUNTY_EXCHANGE_COUNTER := preload("res://assets/bounty_building/four-station-white-exchange-counter-v1.png")
+const LIGHT_RAIL_TICKET_OFFICE := preload("res://assets/light_rail/ticket-office-standalone-v2.png")
+const LIGHT_RAIL_TUNNEL_TRAIN := preload("res://assets/light_rail/tunnel-train-walled-left-passage-v5.png")
 const ACTIVE_PORTAL_FRAMES: Array[Texture2D] = [
 	preload("res://assets/portal/animation_frames/portal-active-00.png"),
 	preload("res://assets/portal/animation_frames/portal-active-01.png"),
@@ -63,6 +66,14 @@ const DEPARTMENT_STORE_INNER_RIGHT := 1838.0
 const DEPARTMENT_STORE_ELEVATOR_LEFT := 1425.0
 const DEPARTMENT_STORE_ELEVATOR_RIGHT := 1535.0
 const FLOOR_LEVELS: Array[float] = [630.0, 520.0, 410.0, 300.0, 190.0, 80.0, -30.0]
+const HOTEL_LIGHT_RAIL_FLOOR_Y := -140.0
+const HOTEL_LIGHT_RAIL_TOP_Y := -580.0
+const HOTEL_ELEVATOR_LEVELS: Array[float] = [630.0, 520.0, 410.0, 300.0, 190.0, 80.0, -30.0, HOTEL_LIGHT_RAIL_FLOOR_Y]
+# 售票员帽顶与玩家头顶齐平；隧道实际可见高度为玩家站立高度的两倍。
+# 两张素材均贴地，隧道贴近酒店右内墙，可见边缘之间保持 50 像素。
+const LIGHT_RAIL_TICKET_OFFICE_RECT := Rect2(486.99, -257.27, 108.63, 117.27)
+const LIGHT_RAIL_TUNNEL_TRAIN_RECT := Rect2(633.83, -307.01, 215.51, 169.75)
+const HOTEL_VERTICAL_SIGN_RECT := Rect2(868, -92, 86, 124)
 const DEPARTMENT_STORE_FLOOR_LEVELS: Array[float] = [410.0, 300.0, 190.0, 80.0, -30.0, -140.0, -250.0]
 const STORE_COUNTER_RECT := Rect2(1630, 330, 120, 80)
 const DEPARTMENT_STORE_ELEVATOR_LEVELS: Array[float] = [520.0, 410.0, 300.0, 190.0, 80.0, -30.0, -140.0, -250.0]
@@ -192,6 +203,9 @@ func build_indoor_roof_lights() -> void:
 		var ceiling_y := floor_y - FLOOR_HEIGHT + 16.0
 		indoor_light_positions.append(Vector2(382.0, ceiling_y))
 		indoor_light_positions.append(Vector2(714.0, ceiling_y))
+	# 酒店顶部轻轨层净高 440 像素，左右各一盏无碰撞室内光源。
+	indoor_light_positions.append(Vector2(350.0, HOTEL_LIGHT_RAIL_TOP_Y + 28.0))
+	indoor_light_positions.append(Vector2(700.0, HOTEL_LIGHT_RAIL_TOP_Y + 28.0))
 	for floor_y in DEPARTMENT_STORE_FLOOR_LEVELS:
 		var ceiling_y := floor_y - FLOOR_HEIGHT + 16.0
 		indoor_light_positions.append(Vector2(1272.0, ceiling_y))
@@ -257,14 +271,17 @@ func build_world_collisions() -> void:
 	# 酒店楼板为实体厚楼板，不能从下方跳穿到上一层。
 	for floor_y in FLOOR_LEVELS:
 		add_solid_wall(Rect2(205, floor_y, 663, 12.0))
+	# 原屋顶改为轻轨层地板；电梯开口保持在左侧，新增层向上净高 440 像素。
+	add_solid_wall(Rect2(205, HOTEL_LIGHT_RAIL_FLOOR_Y, 663, 12.0))
 	# 二至五层中部隔间墙：从本层木地板一直封到上一层楼板，玩家不能穿过。
 	for floor_index in range(1, 5):
 		add_solid_wall(Rect2(548, FLOOR_LEVELS[floor_index] - FLOOR_HEIGHT, 14.0, FLOOR_HEIGHT))
 	# 临街剖面门是实体门；贴墙的正面双开门按最终规则不创建碰撞箱。
-	add_solid_wall(Rect2(78, -140, 8, 770))
-	add_solid_wall(Rect2(860, -140, 8, 680))
+	add_solid_wall(Rect2(78, HOTEL_LIGHT_RAIL_TOP_Y, 8, 1210))
+	# 右侧石墙在一楼自动门上方截止，门洞只由自动门碰撞控制。
+	add_solid_wall(Rect2(860, HOTEL_LIGHT_RAIL_TOP_Y, 8, 540.0 - HOTEL_LIGHT_RAIL_TOP_Y))
 	hotel_front_collision = add_gate_collision(Rect2(850, 540, 18, 90))
-	add_solid_wall(Rect2(78, -140, 790, 8))
+	add_solid_wall(Rect2(78, HOTEL_LIGHT_RAIL_TOP_Y, 790, 8))
 	# 百货大楼最低点比石阶最高点高 110 像素；中央电梯井贯穿楼板。
 	for floor_y in DEPARTMENT_STORE_FLOOR_LEVELS:
 		add_solid_wall(Rect2(DEPARTMENT_STORE_INNER_LEFT, floor_y, DEPARTMENT_STORE_ELEVATOR_LEFT - DEPARTMENT_STORE_INNER_LEFT, 12.0))
@@ -354,21 +371,29 @@ func _process(_delta: float) -> void:
 				player.velocity = Vector2.ZERO
 				front_door_cooldown = HOTEL_TRANSFER_COOLDOWN
 				break
-	# 大堂正面双开门读取房卡 access_tag，把玩家送到该卡对应的房间。
+	# 大堂木门只通往电梯无法直达的右侧客房，并逐间核对房卡权限。
 	elif lobby_double_open and front_door_cooldown <= 0.0 and Rect2(615, 535, 82, 110).grow(16.0).has_point(player.global_position):
-		var owned_number := GameState.owned_room_number()
-		if owned_number > 0:
-			for door in room_doors:
-				if door.number == owned_number:
-					var destination_x: float = float(door.rect.end.x) + 42.0
-					player.global_position = Vector2(destination_x, FLOOR_LEVELS[door.floor] - 2.0)
-					player.velocity = Vector2.ZERO
-					assigned_room_inside = owned_number
-					front_door_cooldown = HOTEL_TRANSFER_COOLDOWN
-					break
-		else:
-			front_door_cooldown = HOTEL_TRANSFER_COOLDOWN
+		var destination := lobby_room_for_owned_card()
+		if not destination.is_empty():
+			var destination_x: float = float(destination.rect.end.x) + 42.0
+			player.global_position = Vector2(destination_x, FLOOR_LEVELS[destination.floor] - 2.0)
+			player.velocity = Vector2.ZERO
+			assigned_room_inside = destination.number
+			opened_room_doors[StringName("room_%02d" % destination.number)] = true
+		front_door_cooldown = HOTEL_TRANSFER_COOLDOWN
 	queue_redraw()
+
+func lobby_room_for_owned_card() -> Dictionary:
+	var owned_number := GameState.owned_room_number()
+	if owned_number <= 0:
+		return {}
+	var tag := StringName("room_%02d" % owned_number)
+	if not GameState.access_tags.has(tag):
+		return {}
+	for door in room_doors:
+		if door.number == owned_number and not door.side:
+			return door
+	return {}
 
 func play_portal_departure() -> void:
 	portal_transfer_started = true
@@ -515,7 +540,7 @@ func update_elevator_controls(delta: float) -> void:
 		player.global_position.x = clampf(player.global_position.x, 92.0, elevator_right_limit)
 		if player.global_position.x < 92.0 or (exit_open and player.global_position.x > 225.0):
 			return
-		if Input.is_action_just_pressed("move_up") and elevator_floor < FLOOR_LEVELS.size() - 1:
+		if Input.is_action_just_pressed("move_up") and elevator_floor < HOTEL_ELEVATOR_LEVELS.size() - 1:
 			elevator_target_floor = elevator_floor + 1
 			elevator_moving = true
 			play_elevator_sound(ELEVATOR_UP_SOUND)
@@ -525,7 +550,7 @@ func update_elevator_controls(delta: float) -> void:
 			play_elevator_sound(ELEVATOR_DOWN_SOUND)
 	if elevator_moving:
 		player.show_external_horizontal_movement(0.0, delta)
-		var target_y: float = FLOOR_LEVELS[elevator_target_floor]
+		var target_y: float = HOTEL_ELEVATOR_LEVELS[elevator_target_floor]
 		elevator_y = move_toward(elevator_y, target_y, 230.0 * delta)
 		player.global_position = Vector2(clampf(player.global_position.x, 105.0, 183.0), elevator_y - 2.0)
 		if is_equal_approx(elevator_y, target_y):
@@ -603,8 +628,11 @@ func update_bounty_camera(delta: float) -> void:
 	var on_fourth_floor := player.global_position.x >= BOUNTY_BUILDING_LEFT \
 		and player.global_position.x <= BOUNTY_ELEVATOR_RIGHT \
 		and player.global_position.y <= BOUNTY_FLOOR_LEVELS[3] + 24.0
+	var on_hotel_light_rail_floor := player.global_position.x >= 78.0 \
+		and player.global_position.x <= 868.0 \
+		and player.global_position.y <= HOTEL_LIGHT_RAIL_FLOOR_Y + 24.0
 	var target_zoom := Vector2(0.5, 0.5) if on_fourth_floor else Vector2.ONE
-	var target_offset_y := -660.0 if on_fourth_floor else 0.0
+	var target_offset_y := -660.0 if on_fourth_floor else (-100.0 if on_hotel_light_rail_floor else 0.0)
 	camera.zoom = camera.zoom.lerp(target_zoom, clampf(delta * 3.2, 0.0, 1.0))
 	camera.position.y = move_toward(camera.position.y, target_offset_y, 900.0 * delta)
 
@@ -614,6 +642,9 @@ func is_elevator_side_door_open() -> bool:
 func side_door_is_open_for_floor(floor_index: int) -> bool:
 	# 一层大堂没有客房剖面门；其余楼层必须匹配该层自己的门和房卡。
 	if floor_index <= 0:
+		return true
+	# 顶部轻轨层是公共区域，电梯到站后直接向右开放，不需要房卡。
+	if floor_index == HOTEL_ELEVATOR_LEVELS.size() - 1:
 		return true
 	for door in room_doors:
 		if door.side and int(door.floor) == floor_index:
@@ -694,7 +725,7 @@ func interact() -> void:
 		return
 	# 房间窗户可独立开关。
 	for door in room_doors:
-		var window_position := Vector2(door.rect.position.x + 90, door.rect.position.y + 16)
+		var window_position: Vector2 = door.rect.position + HOTEL_WINDOW_OFFSET
 		if is_player_in_interaction_range(window_position):
 			var key := "window_%02d" % door.number
 			opened_windows[key] = not opened_windows.get(key, false)
@@ -782,8 +813,7 @@ func draw_projected_shadow(anchor: Vector2, object_width: float, object_height: 
 
 func draw_hotel() -> void:
 	# 酒店直接嵌在迷雾都市中：左侧电梯井、右侧临街入口。
-	draw_hotel_gable()
-	draw_rect(Rect2(78, -140, 790, 788), Color(0.10, 0.09, 0.075, 0.96))
+	draw_rect(Rect2(78, HOTEL_LIGHT_RAIL_TOP_Y, 790, 1228), Color(0.10, 0.09, 0.075, 0.96))
 	# 客房正面使用木墙；低层左右分房，顶部两层各是一间通房。
 	for floor_index in range(1, FLOOR_LEVELS.size()):
 		var room_top := FLOOR_LEVELS[floor_index] - FLOOR_HEIGHT
@@ -793,18 +823,22 @@ func draw_hotel() -> void:
 			draw_texture_rect(WOOD_BACK_WALL, Rect2(562, room_top, 306, room_height), false)
 		else:
 			draw_texture_rect(WOOD_BACK_WALL, Rect2(236, room_top, 632, room_height), false)
+	# 新增轻轨层：左侧售票柜台，右侧使用带左侧墙内通道的列车隧道 v5。
+	draw_texture_rect(LIGHT_RAIL_TICKET_OFFICE, LIGHT_RAIL_TICKET_OFFICE_RECT, false)
+	draw_texture_rect(LIGHT_RAIL_TUNNEL_TRAIN, LIGHT_RAIL_TUNNEL_TRAIN_RECT, false)
 	for floor_y in FLOOR_LEVELS:
 		draw_tiled_strip(WOOD_FLOOR, Rect2(205, floor_y - 8, 663, 18), 18.0)
+	draw_tiled_strip(STONE_PLATFORM, Rect2(205, HOTEL_LIGHT_RAIL_FLOOR_Y - 8, 663, 18), 18.0)
 	# 二至五层的房内隔墙改用木墙剖面，实体碰撞保持原尺寸。
 	for floor_index in range(1, 5):
 		var wall_top := FLOOR_LEVELS[floor_index] - FLOOR_HEIGHT
 		draw_texture_rect(WOOD_WALL_SECTION, Rect2(548, wall_top, 14, FLOOR_HEIGHT), false)
 	# 电梯井保持石质，不铺木板。
-	draw_rect(Rect2(92, -110, 104, 740), Color("#252b2b"))
+	draw_rect(Rect2(92, HOTEL_LIGHT_RAIL_TOP_Y, 104, 1210), Color("#252b2b"))
 	# 酒店最外圈改用石墙剖面，顶部使用同系列石质屋顶。
-	draw_vertical_texture_strip(STONE_WALL_SECTION, Rect2(78, -112, 22, 760))
-	draw_vertical_texture_strip(STONE_WALL_SECTION, Rect2(846, -112, 22, 652))
-	draw_texture_rect(STONE_ROOF_SECTION, Rect2(78, -140, 790, 28), false)
+	draw_vertical_texture_strip(STONE_WALL_SECTION, Rect2(78, HOTEL_LIGHT_RAIL_TOP_Y, 22, 1210))
+	draw_vertical_texture_strip(STONE_WALL_SECTION, Rect2(846, HOTEL_LIGHT_RAIL_TOP_Y, 22, 540.0 - HOTEL_LIGHT_RAIL_TOP_Y))
+	draw_texture_rect(STONE_ROOF_SECTION, Rect2(78, HOTEL_LIGHT_RAIL_TOP_Y, 790, 28), false)
 	# 临街剖面门上方补齐石质门楣；正面门本来就贴在墙上，不额外覆盖。
 	draw_texture_rect(STONE_WALL_SECTION, Rect2(846, 540, 22, 26), false)
 	draw_texture_rect(ELEVATOR_GATE, Rect2(105, elevator_y - 68, 78, 68), false)
@@ -821,6 +855,7 @@ func draw_hotel() -> void:
 		# 开启后两扇门页分别贴到墙边，仍然保留在画面里。
 		draw_texture_rect(FRONT_DOOR, Rect2(624, 550, 10, 80), false)
 		draw_texture_rect(FRONT_DOOR, Rect2(678, 550, 10, 80), false)
+	draw_hotel_vertical_sign()
 	for door in room_doors:
 		var rect: Rect2 = door.rect
 		var door_ceiling_y: float = FLOOR_LEVELS[door.floor] - FLOOR_HEIGHT
@@ -837,7 +872,7 @@ func draw_hotel() -> void:
 			draw_texture_rect(texture, visible_rect, false, door_tint)
 		else:
 			draw_front_room_door(rect, opened_room_doors.get(tag, false), door_tint)
-		var window_position := Vector2(rect.position.x + 90, rect.position.y + 16)
+		var window_position: Vector2 = rect.position + HOTEL_WINDOW_OFFSET
 		var window_key := "window_%02d" % door.number
 		# 关闭时也保留完整窗框素材，只压暗玻璃；不再用蓝灰色方块冒充窗户。
 		var window_rect := Rect2(window_position, Vector2(42, 42))
@@ -848,52 +883,45 @@ func draw_hotel() -> void:
 			draw_rect(Rect2(window_position + Vector2(22, 7), Vector2(14, 29)), Color("#34464d"))
 			draw_line(window_position + Vector2(21, 6), window_position + Vector2(21, 37), Color("#151c1f"), 2.0)
 
-func draw_hotel_gable() -> void:
-	# 木墙是正面的三角填充；三条石墙边由一段段真实剖面墙拼成，不再整块涂成石头色。
-	var inner_points := PackedVector2Array([
-		Vector2(91, -139), Vector2(473, -198), Vector2(855, -139),
-	])
-	draw_colored_polygon(inner_points, Color("#a9652e"))
-	draw_gable_wood_face(Vector2(473, -198), -139.0, 382.0)
-	draw_tiled_wall_edge(STONE_WALL_SECTION, Vector2(78, -140), Vector2(473, -205), 20.0)
-	draw_tiled_wall_edge(STONE_WALL_SECTION, Vector2(473, -205), Vector2(868, -140), 20.0)
-	draw_tiled_wall_edge(STONE_WALL_SECTION, Vector2(78, -140), Vector2(868, -140), 20.0)
-	var sign_color := Color("#4f2c1b")
-	draw_string(ThemeDB.fallback_font, Vector2(403, -169), "酒店", HORIZONTAL_ALIGNMENT_CENTER, 140, 21, sign_color)
-	draw_string(ThemeDB.fallback_font, Vector2(398, -148), "HOTEL", HORIZONTAL_ALIGNMENT_CENTER, 150, 13, sign_color)
-
-func draw_gable_wood_face(apex: Vector2, base_y: float, base_half_width: float) -> void:
-	# 把木质正面墙按窄横带切进三角形，避免三角 UV 映射在运行时变透明。
-	var band_count := 18
-	var total_height := base_y - apex.y
+func draw_hotel_vertical_sign() -> void:
+	# 竖牌挂在酒店外部，左边缘紧贴右侧石墙，并对齐 09、10 号房的高度交界。
+	var rect := HOTEL_VERTICAL_SIGN_RECT
+	draw_rect(Rect2(rect.position + Vector2(3, 4), rect.size), Color(0.02, 0.025, 0.03, 0.62))
+	# 从现有横向木墙正中央裁一块，旋转 90 度作为竖牌本体。
 	var source_size := WOOD_BACK_WALL.get_size()
-	for band_index in band_count:
-		var top_ratio := float(band_index) / float(band_count)
-		var bottom_ratio := float(band_index + 1) / float(band_count)
-		var band_top := apex.y + total_height * top_ratio
-		var band_bottom := apex.y + total_height * bottom_ratio
-		var half_width := base_half_width * bottom_ratio
-		draw_texture_rect_region(
-			WOOD_BACK_WALL,
-			Rect2(apex.x - half_width, band_top, half_width * 2.0, band_bottom - band_top + 0.5),
-			Rect2(0, source_size.y * top_ratio, source_size.x, source_size.y / float(band_count) + 1.0),
-		)
-
-func draw_tiled_wall_edge(texture: Texture2D, start: Vector2, finish: Vector2, thickness: float) -> void:
-	var edge := finish - start
-	var total_length := edge.length()
-	if total_length <= 0.0:
-		return
-	var direction := edge / total_length
-	var segment_length := 38.0
-	var segment_count := ceili(total_length / segment_length)
-	var actual_length := total_length / float(segment_count)
-	var angle := edge.angle()
-	for segment_index in segment_count:
-		var center := start + direction * (actual_length * (float(segment_index) + 0.5))
-		draw_set_transform(center, angle)
-		draw_texture_rect(texture, Rect2(-actual_length * 0.52, -thickness * 0.5, actual_length * 1.04, thickness), false)
+	var source_rect := Rect2(
+		Vector2(source_size.x * 0.5 - 350.0, source_size.y * 0.5 - 243.0),
+		Vector2(700.0, 486.0),
+	)
+	draw_set_transform(rect.get_center(), PI * 0.5)
+	draw_texture_rect_region(WOOD_BACK_WALL, Rect2(-62, -43, 124, 86), source_rect)
 	draw_set_transform(Vector2.ZERO, 0.0)
+	draw_rect(rect, Color("#252127"), false, 4.0)
+	draw_rect(rect.grow(-7.0), Color("#4b2d21"), false, 2.0)
+	var font := ThemeDB.fallback_font
+	# 左列英文、右列中文；两列均沿竖牌高度排开并尽量占满牌面。
+	var english_letters := ["H", "O", "T", "E", "L"]
+	for letter_index in english_letters.size():
+		draw_string(
+			font,
+			Vector2(rect.position.x + 8.0, rect.position.y + 25.0 + letter_index * 20.0),
+			english_letters[letter_index],
+			HORIZONTAL_ALIGNMENT_CENTER,
+			31.0,
+			18,
+			Color("#f3ddb0"),
+		)
+	var chinese_letters := ["酒", "店"]
+	for letter_index in chinese_letters.size():
+		draw_string(
+			font,
+			Vector2(rect.position.x + 44.0, rect.position.y + 49.0 + letter_index * 47.0),
+			chinese_letters[letter_index],
+			HORIZONTAL_ALIGNMENT_CENTER,
+			34.0,
+			31,
+			Color("#f3ddb0"),
+		)
 
 func draw_department_store() -> void:
 	# 石阶最高点与百货大楼最低点相隔 110 像素，中央电梯连接这段高度。
